@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Die-cut warm off-white sticker outer silhouette (ears + head + bandana) -->
+    <path
+        android:fillColor="#FAF6EE"
+        android:strokeColor="#FAF6EE"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M31,48 Q28,35 31,26 Q40,28 47,36 Z" />
+    <path
+        android:fillColor="#FAF6EE"
+        android:strokeColor="#FAF6EE"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M77,48 Q80,35 77,26 Q68,28 61,36 Z" />
+    <path
+        android:fillColor="#FAF6EE"
+        android:strokeColor="#FAF6EE"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
+    <path
+        android:fillColor="#FAF6EE"
+        android:strokeColor="#FAF6EE"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37,69 Q54,74 71,69 L68,76 L54,85 L40,76 Z" />
+
+    <!-- Red knotted Japanese bandana at Shiba neck -->
+    <path
+        android:fillColor="#D93B2B"
+        android:strokeColor="#141416"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M69,71 L76,69 L75,75 Z" />
+    <path
+        android:fillColor="#D93B2B"
+        android:strokeColor="#141416"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37,69 Q54,74 71,69 L68,76 L54,85 L40,76 Z" />
+    <!-- Cream polka-dots on red bandana -->
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M48,75 A1.5,1.5 0 1,0 48,78 A1.5,1.5 0 1,0 48,75 Z" />
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M60,75 A1.5,1.5 0 1,0 60,78 A1.5,1.5 0 1,0 60,75 Z" />
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M54,78.5 A1.5,1.5 0 1,0 54,81.5 A1.5,1.5 0 1,0 54,78.5 Z" />
+
+    <!-- Left & right triangular Shiba ears -->
+    <path
+        android:fillColor="#E89B4C"
+        android:strokeColor="#141416"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M31,48 Q28,35 31,26 Q40,28 47,36 Z" />
+    <path
+        android:fillColor="#F29A9A"
+        android:pathData="M33.5,43 L33,32 L41,37.5 Z" />
+
+    <path
+        android:fillColor="#E89B4C"
+        android:strokeColor="#141416"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M77,48 Q80,35 77,26 Q68,28 61,36 Z" />
+    <path
+        android:fillColor="#F29A9A"
+        android:pathData="M74.5,43 L75,32 L67,37.5 Z" />
+
+    <!-- Plump Shiba ochre head -->
+    <path
+        android:fillColor="#E89B4C"
+        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
+
+    <!-- Classic cream Shiba urajiro lower face & cheeks -->
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M30,56 C36,52 46,53 50,50 Q54,48 58,50 C62,53 72,52 78,56 C76,66 66,72 54,72 C42,72 32,66 30,56 Z" />
+
+    <!-- Thick black marker outline around head -->
+    <path
+        android:strokeColor="#141416"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
+
+    <!-- Iconic cream Shiba maro eyebrow dots -->
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M41,42 A3.2,2.0 0 1,0 47.4,42 A3.2,2.0 0 1,0 41,42 Z" />
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M60.6,42 A3.2,2.0 0 1,0 67,42 A3.2,2.0 0 1,0 60.6,42 Z" />
+
+    <!-- Rosy riso cheeks -->
+    <path
+        android:fillColor="#F29A9A"
+        android:pathData="M34.5,58.5 A3.6,2.2 0 1,0 41.7,58.5 A3.6,2.2 0 1,0 34.5,58.5 Z" />
+    <path
+        android:fillColor="#F29A9A"
+        android:pathData="M66.3,58.5 A3.6,2.2 0 1,0 73.5,58.5 A3.6,2.2 0 1,0 66.3,58.5 Z" />
+
+    <!-- Expressive solid ink eyes -->
+    <path
+        android:fillColor="#141416"
+        android:pathData="M41.2,51.2 A2.6,2.6 0 1,0 46.4,51.2 A2.6,2.6 0 1,0 41.2,51.2 Z" />
+    <path
+        android:fillColor="#141416"
+        android:pathData="M61.6,51.2 A2.6,2.6 0 1,0 66.8,51.2 A2.6,2.6 0 1,0 61.6,51.2 Z" />
+
+    <!-- Cute rounded Shiba triangle nose -->
+    <path
+        android:fillColor="#141416"
+        android:pathData="M50.8,55.8 Q54,54.8 57.2,55.8 Q56.3,59.2 54,59.8 Q51.7,59.2 50.8,55.8 Z" />
+
+    <!-- Happy marker w-smile -->
+    <path
+        android:strokeColor="#141416"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48.2,62.4 Q51.2,65.2 54,61.6 Q56.8,65.2 59.8,62.4" />
+</vector>

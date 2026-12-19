@@ -1,24 +1,14 @@
 package app.kana.learn.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,10 +17,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.kana.learn.ui.motion.RollingNumberText
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.tabular
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -46,7 +36,10 @@ object KanaSprings {
     /** Quick subtle-bounce spring (damping = 0.82, stiffness = 460) for pills, toggles, segmented thumbs. */
     val snappy: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 460f)
 
-    /** Lively celebratory spring (damping = 0.66, stiffness = 360) for milestones and stamps. */
+    /** iOS-26 floating tab capsule spring (damping = 0.78, stiffness = 420) for active pill slides. */
+    val navPill: SpringSpec<Float> = spring(dampingRatio = 0.78f, stiffness = 420f)
+
+    /** Lively celebratory spring (damping = 0.66, stiffness = 360) for milestones, streaks, and stamps. */
     val bouncy: SpringSpec<Float> = spring(dampingRatio = 0.66f, stiffness = 360f)
 
     /** Low-latency finger-tracking spring (damping = 0.86, stiffness = 680) for drag interactions. */
@@ -57,6 +50,7 @@ object KanaSprings {
 
     fun <T> smoothSpec(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 340f)
     fun <T> snappySpec(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 460f)
+    fun <T> navPillSpec(): SpringSpec<T> = spring(dampingRatio = 0.78f, stiffness = 420f)
     fun <T> bouncySpec(): SpringSpec<T> = spring(dampingRatio = 0.66f, stiffness = 360f)
     fun <T> interactiveSpec(): SpringSpec<T> = spring(dampingRatio = 0.86f, stiffness = 680f)
     fun <T> reduceMotionSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 180)
@@ -80,9 +74,8 @@ object KanaSprings {
 }
 
 /**
- * Digit-rolling AnimatedContent counter using tabular numerals ("tnum") for Anki
- * New / Learn / Due queues, streaks, and mastery totals.
- * Uses clean 180ms opacity cross-fade under Reduce Motion.
+ * Per-digit rolling counter using tabular numerals ("tnum") for Anki New / Learn / Due queues,
+ * streaks, and mastery totals. Delegates to [RollingNumberText] and respects Reduce Motion.
  */
 @Composable
 fun RollingCounterText(
@@ -93,57 +86,15 @@ fun RollingCounterText(
     prefix: String = "",
     suffix: String = "",
 ) {
-    val reduceMotion = LocalReduceMotion.current
-    val tabularStyle = remember(style) { style.tabular() }
-
-    Row(
+    RollingNumberText(
+        value = count,
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (prefix.isNotEmpty()) {
-            Text(
-                text = prefix,
-                color = color,
-                style = tabularStyle,
-                maxLines = 1,
-            )
-        }
-        AnimatedContent(
-            targetState = count,
-            transitionSpec = {
-                if (reduceMotion) {
-                    (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
-                        .using(SizeTransform(clip = false))
-                } else {
-                    val increasing = targetState > initialState
-                    val slideSpec = KanaSprings.snappyIntOffset()
-                    val enter = slideInVertically(animationSpec = slideSpec) { height ->
-                        if (increasing) height else -height
-                    } + fadeIn(tween(160))
-                    val exit = slideOutVertically(animationSpec = slideSpec) { height ->
-                        if (increasing) -height else height
-                    } + fadeOut(tween(120))
-                    (enter togetherWith exit).using(SizeTransform(clip = true))
-                }
-            },
-            label = "rollingCounter",
-        ) { target ->
-            Text(
-                text = target.toString(),
-                color = color,
-                style = tabularStyle,
-                maxLines = 1,
-            )
-        }
-        if (suffix.isNotEmpty()) {
-            Text(
-                text = suffix,
-                color = color,
-                style = tabularStyle,
-                maxLines = 1,
-            )
-        }
-    }
+        color = color,
+        style = style,
+        prefix = prefix,
+        suffix = suffix,
+        reduceMotion = LocalReduceMotion.current,
+    )
 }
 
 /**

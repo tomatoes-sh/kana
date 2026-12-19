@@ -18,6 +18,7 @@ enum class LessonMode {
 }
 
 enum class ExerciseKind {
+    STUDY_INTRO,
     GLYPH_TO_ROMAJI,
     GLYPH_TO_ROMAJI_TYPED,
     ROMAJI_TO_GLYPH,
@@ -26,6 +27,9 @@ enum class ExerciseKind {
     AUDIO_TO_GLYPH,
     WORD_READING,
     SPEED_SWIPE,
+    PAIR_MATCH_4X2,
+    SENTENCE_BUILD,
+    STROKE_TRACE,
     JLPT_KANJI_MEANING,
     JLPT_KANJI_READING,
     JLPT_VOCAB_MEANING,
@@ -59,6 +63,27 @@ data class LessonQuestion(
     val explainNote: String = "",
     val passage: JlptReadingPassage? = null,
     val isReask: Boolean = false,
+    // Spoiler-free optional reading hint revealed ONLY when the learner taps [ふ]
+    val hintReading: String = "",
+    // Structured breakdown fields cleanly separating Kana lookalike vs JLPT breakdown sheets
+    val targetWord: String = "",
+    val targetReading: String = "",
+    val targetMeaning: String = "",
+    val nuanceNote: String = "",
+    val exampleJp: String = "",
+    val exampleReading: String = "",
+    val exampleEn: String = "",
+    val sentenceAudio: String? = null,
+    val isKanaLookalike: Boolean = false,
+    // Proven Anki-first exercise payloads
+    val matchPairs: List<Pair<String, String>> = emptyList(),
+    val sentenceTiles: List<String> = emptyList(),
+    val expectedTileOrder: List<String> = emptyList(),
+    val grammarBadge: String = "",
+    val strokeHookCue: String = "",
+    val sourceItemId: String? = null,
+    val isSpiralReview: Boolean = false,
+    val introHookLabel: String = "",
 )
 
 enum class AnswerPhase {
@@ -96,7 +121,29 @@ data class LessonSessionState(
     val newlyUnlockedBadgeIds: List<String> = emptyList(),
     val newlyUnlockedSticker: String? = null,
     val enrolledCardLabels: List<Pair<String, String>> = emptyList(),
+    // Intraday combo, hint penalty, adaptive re-queue, and interactive exercise state
+    val comboStreak: Int = 0,
+    val maxCombo: Int = 0,
+    val usedHintOnCurrent: Boolean = false,
+    val reaskCount: Int = 0,
+    val assembledTiles: List<String> = emptyList(),
+    val matchedPairKeys: Set<String> = emptySet(),
+    val pairMatchMistakes: Int = 0,
 )
+
+data class GlobalSearchResult(
+    val query: String = "",
+    val kanji: List<JlptKanji> = emptyList(),
+    val grammar: List<JlptGrammarPoint> = emptyList(),
+    val kana: List<KanaChar> = emptyList(),
+    val vocab: List<JlptVocabWord> = emptyList(),
+) {
+    val totalCount: Int
+        get() = kanji.size + grammar.size + kana.size + vocab.size
+
+    val isEmpty: Boolean
+        get() = totalCount == 0
+}
 
 data class DiagnosticSummary(
     val totalPrompts: Int,
@@ -201,4 +248,7 @@ data class AppUiState(
     val importStatusMessage: String? = null,
     val importInProgress: Boolean = false,
     val importErrorKind: String? = null,
+    val globalSearchQuery: String = "",
+    val globalSearchResult: GlobalSearchResult = GlobalSearchResult(),
+    val showGlobalSearchSheet: Boolean = false,
 )

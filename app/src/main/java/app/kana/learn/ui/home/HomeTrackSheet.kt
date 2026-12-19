@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.tabular
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackSwitcherSheet(
     activeTrackCode: String,
@@ -46,7 +48,7 @@ fun TrackSwitcherSheet(
     darumaEyesByTrack: Map<String, Int> = emptyMap(),
 ) {
     val palette = KanaThemeTokens.palette
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val trackMetaByLevel = jlptTracks.associateBy { it.level }
     val tracks = StudyTrack.entries
 
@@ -85,7 +87,7 @@ fun TrackSwitcherSheet(
 
             InsetGroupedSection(
                 cornerRadius = 20.dp,
-                footer = "1 eye painted on track start. Both eyes painted in gold when every unit finishes.",
+                footer = "1 eye painted on track start. Both eyes painted when every unit finishes.",
             ) {
                 tracks.forEachIndexed { idx, track ->
                     val selected = track.code == activeTrackCode
@@ -131,7 +133,7 @@ fun TrackSwitcherSheet(
                                             when (eyes) {
                                                 2 -> palette.matchaSoft
                                                 1 -> palette.amberSoft
-                                                else -> palette.canvasAlt
+                                                else -> palette.elevatedL2
                                             },
                                         )
                                         .padding(horizontal = 8.dp, vertical = 4.dp),

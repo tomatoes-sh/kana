@@ -17,13 +17,165 @@ import kotlin.random.Random
 object KanaQuestionFactory {
     private val idCounter = AtomicLong(1L)
 
+    /**
+     * Iconic Kana lookalike characters that receive interactive finger stroke-hook tracing
+     * in cluster units so learners encode the distinguishing stroke motorically.
+     */
+    val STROKE_TRACE_PRIORITY_IDS: Set<String> = setOf(
+        "h_nu", "h_me",
+        "h_wa", "h_re", "h_ne",
+        "h_ru", "h_ro",
+        "k_shi", "k_tsu", "k_so", "k_n",
+    )
+
+    private val STROKE_HOOK_CUES: Map<String, String> = mapOf(
+        "h_nu" to "Trace the closed noodle loop at the bottom-right tail (unlike め).",
+        "h_me" to "Sweep open cleanly at the bottom-right with no loop (unlike ぬ).",
+        "h_wa" to "Curve smoothly around and tuck inward with an open bottom (unlike れ and ね).",
+        "h_re" to "Kick the bottom-right tail sharply outward to the right (unlike わ and ね).",
+        "h_ne" to "Tie a neat closed loop at the bottom-right tail (unlike わ and れ).",
+        "h_ru" to "Close the bottom curve into a small tight loop (unlike ろ).",
+        "h_ro" to "Leave the bottom curve wide open with zero loop (unlike る).",
+        "k_shi" to "Stack two flat dots down the left, then sweep upward from bottom-left.",
+        "k_tsu" to "Place two vertical ticks across the top, then sweep steeply downward.",
+        "k_so" to "Drop one steep top tick, then sweep sharply downward from upper-right.",
+        "k_n" to "Place one horizontal left dash, then sweep upward from the bottom.",
+    )
+
     private fun nextId(prefix: String): String = "${prefix}_${idCounter.getAndIncrement()}"
+
+    fun strokeHookCueFor(char: KanaChar): String =
+        STROKE_HOOK_CUES[char.id] ?: char.socratic.visualCue
 
     fun empiricalConfusionsFor(charId: String, confusions: List<ConfusionEntry>): List<String> =
         confusions
             .filter { it.shownId == charId && it.pickedId != charId }
             .sortedByDescending { it.count }
             .map { it.pickedId }
+
+    /**
+     * Anki Encoding Card (`STUDY_INTRO`) introducing an unseen Kana character
+     * with its glyph, reading, distinguishing visual hook, lookalike comparison,
+     * audio, and sample word BEFORE quizzing it. Zero penalty.
+     */
+    fun buildStudyIntroQuestion(
+        char: KanaChar,
+        repo: CurriculumRepository,
+    ): LessonQuestion {
+        val sampleWord = repo.kanaCatalog.words.firstOrNull { char.id in it.charIds && it.script == char.script }
+        val twin = char.confusableWith.firstOrNull()?.let { repo.kanaById[it] }
+        val hookNote = buildString {
+            append(strokeHookCueFor(char))
+            if (twin != null) {
+                append(" Watch out for lookalike ")
+                append(twin.glyph)
+                append(" (")
+                append(twin.romaji)
+                append(").")
+            }
+        }
+        return LessonQuestion(
+            id = nextId("k_intro"),
+            kind = ExerciseKind.STUDY_INTRO,
+            promptLabel = "Encode this kana",
+            heroGlyph = char.glyph,
+            subPrompt = char.romaji,
+            audioKey = char.glyph,
+            correctOptionId = "got_it",
+            options = listOf(LessonOption(id = "got_it", primaryText = "Got it ->")),
+            targetCharId = char.id,
+            socraticProbe = char.socratic,
+            explainJp = char.glyph,
+            explainReading = char.romaji,
+            explainEn = char.romaji,
+            explainNote = hookNote,
+            targetWord = char.glyph,
+            targetReading = char.romaji,
+            targetMeaning = char.romaji,
+            nuanceNote = hookNote,
+            exampleJp = sampleWord?.text.orEmpty(),
+            exampleReading = sampleWord?.romaji.orEmpty(),
+            exampleEn = sampleWord?.meaning.orEmpty(),
+            sentenceAudio = sampleWord?.text,
+            isKanaLookalike = true,
+            strokeHookCue = strokeHookCueFor(char),
+            sourceItemId = char.id,
+            introHookLabel = if (char.script == "katakana") "New Katakana" else "New Hiragana",
+        )
+    }
+
+    /**
+     * Rapid 4x2 Tap-to-Match pairs (`PAIR_MATCH_4X2`) breaking gojuon chart-order dependence.
+     */
+    fun buildPairMatchQuestion(
+        chars: List<KanaChar>,
+        repo: CurriculumRepository,
+        rng: Random = Random.Default,
+    ): LessonQuestion {
+        val chosen = mutableListOf<KanaChar>()
+        val usedIds = hashSetOf<String>()
+        val usedRomaji = hashSetOf<String>()
+
+        fun tryAdd(c: KanaChar) {
+            if (chosen.size >= 4 || c.id in usedIds || c.romaji in usedRomaji) return
+            usedIds.add(c.id)
+            usedRomaji.add(c.romaji)
+            chosen.add(c)
+        }
+
+        for (c in AntiSerialShuffler.fisherYates(chars, rng)) tryAdd(c)
+        if (chosen.size < 4 && chars.isNotEmpty()) {
+            val padded = DistractorEngine.buildKanaDistractorOptions(chars.first(), repo, count = 4, rng = rng)
+            for (c in padded) tryAdd(c)
+        }
+        val ordered = AntiSerialShuffler.antiSerialShuffle(chosen.take(4), rng)
+        return LessonQuestion(
+            id = nextId("k_match"),
+            kind = ExerciseKind.PAIR_MATCH_4X2,
+            promptLabel = "Match the 4 kana pairs",
+            heroGlyph = "",
+            subPrompt = "Tap each character and its romaji reading",
+            audioKey = null,
+            correctOptionId = "matched_all",
+            matchPairs = ordered.map { it.glyph to it.romaji },
+            explainJp = ordered.joinToString(" · ") { "${it.glyph} (${it.romaji})" },
+            explainReading = ordered.joinToString(", ") { it.romaji },
+            isKanaLookalike = false,
+        )
+    }
+
+    /**
+     * Interactive finger stroke check (`STROKE_TRACE`) for distinguishing lookalike hooks.
+     */
+    fun buildStrokeTraceQuestion(
+        char: KanaChar,
+        promptLabelOverride: String? = null,
+        isReask: Boolean = false,
+    ): LessonQuestion {
+        val cue = strokeHookCueFor(char)
+        return LessonQuestion(
+            id = nextId("k_trace"),
+            kind = ExerciseKind.STROKE_TRACE,
+            promptLabel = promptLabelOverride ?: "Trace \"${char.romaji}\"",
+            heroGlyph = char.glyph,
+            subPrompt = "",
+            audioKey = char.glyph,
+            correctOptionId = "traced",
+            targetCharId = char.id,
+            socraticProbe = char.socratic,
+            explainJp = char.glyph,
+            explainReading = char.romaji,
+            explainNote = cue,
+            targetWord = char.glyph,
+            targetReading = char.romaji,
+            targetMeaning = char.romaji,
+            nuanceNote = cue,
+            isKanaLookalike = true,
+            strokeHookCue = cue,
+            sourceItemId = char.id,
+            isReask = isReask,
+        )
+    }
 
     fun buildQuestionForChar(
         char: KanaChar,
@@ -40,6 +192,10 @@ object KanaQuestionFactory {
         val baseExplain = char.socratic.visualCue
 
         return when (kind) {
+            ExerciseKind.STUDY_INTRO -> buildStudyIntroQuestion(char, repo)
+
+            ExerciseKind.STROKE_TRACE -> buildStrokeTraceQuestion(char, promptLabelOverride, isReask)
+
             ExerciseKind.GLYPH_TO_ROMAJI_TYPED -> LessonQuestion(
                 id = nextId("k_type"),
                 kind = ExerciseKind.GLYPH_TO_ROMAJI_TYPED,
@@ -53,6 +209,12 @@ object KanaQuestionFactory {
                 explainJp = char.glyph,
                 explainReading = char.romaji,
                 explainNote = baseExplain,
+                targetWord = char.glyph,
+                targetReading = char.romaji,
+                targetMeaning = char.romaji,
+                nuanceNote = baseExplain,
+                isKanaLookalike = true,
+                sourceItemId = char.id,
                 isReask = isReask,
             )
 
@@ -71,6 +233,12 @@ object KanaQuestionFactory {
                     explainJp = char.glyph,
                     explainReading = char.romaji,
                     explainNote = baseExplain,
+                    targetWord = char.glyph,
+                    targetReading = char.romaji,
+                    targetMeaning = char.romaji,
+                    nuanceNote = baseExplain,
+                    isKanaLookalike = true,
+                    sourceItemId = char.id,
                     isReask = isReask,
                 )
             }
@@ -91,6 +259,12 @@ object KanaQuestionFactory {
                     explainJp = char.glyph,
                     explainReading = char.romaji,
                     explainNote = baseExplain,
+                    targetWord = char.glyph,
+                    targetReading = char.romaji,
+                    targetMeaning = char.romaji,
+                    nuanceNote = baseExplain,
+                    isKanaLookalike = true,
+                    sourceItemId = char.id,
                     isReask = isReask,
                 )
             }
@@ -103,13 +277,14 @@ object KanaQuestionFactory {
                     LessonOption(id = "${distractor.id}_2", primaryText = distractor.glyph, glyphId = distractor.id),
                     LessonOption(id = "${distractor.id}_3", primaryText = distractor.glyph, glyphId = distractor.id),
                 )
+                // ZERO SPOILER: heroGlyph MUST stay empty so the odd answer is never shown above the 4 tiles.
                 LessonQuestion(
                     id = nextId("k_odd"),
                     kind = ExerciseKind.ODD_ONE_OUT,
-                    promptLabel = promptLabelOverride ?: "Tap the odd one out",
-                    heroGlyph = char.glyph,
-                    subPrompt = "One tile differs from the rest",
-                    audioKey = char.glyph,
+                    promptLabel = promptLabelOverride ?: "Spot the odd character out",
+                    heroGlyph = "",
+                    subPrompt = "One character differs from its lookalike twins",
+                    audioKey = null,
                     correctOptionId = "${char.id}_odd",
                     options = AntiSerialShuffler.fisherYates(raw, rng),
                     targetCharId = char.id,
@@ -117,6 +292,13 @@ object KanaQuestionFactory {
                     explainJp = char.glyph,
                     explainReading = char.romaji,
                     explainNote = baseExplain,
+                    targetWord = char.glyph,
+                    targetReading = char.romaji,
+                    targetMeaning = char.romaji,
+                    nuanceNote = baseExplain,
+                    sentenceAudio = char.glyph,
+                    isKanaLookalike = true,
+                    sourceItemId = char.id,
                     isReask = isReask,
                 )
             }
@@ -136,6 +318,12 @@ object KanaQuestionFactory {
                     explainJp = char.glyph,
                     explainReading = char.romaji,
                     explainNote = baseExplain,
+                    targetWord = char.glyph,
+                    targetReading = char.romaji,
+                    targetMeaning = char.romaji,
+                    nuanceNote = baseExplain,
+                    isKanaLookalike = true,
+                    sourceItemId = char.id,
                     isReask = isReask,
                 )
             }
@@ -145,7 +333,8 @@ object KanaQuestionFactory {
                 kind = ExerciseKind.SPEED_SWIPE,
                 promptLabel = promptLabelOverride ?: "Swipe right if you knew it",
                 heroGlyph = char.glyph,
-                subPrompt = char.romaji,
+                // ZERO SPOILER: never reveal romaji below the glyph before the user swipes or peeks.
+                subPrompt = "",
                 audioKey = char.glyph,
                 correctOptionId = "knew",
                 options = listOf(
@@ -157,6 +346,13 @@ object KanaQuestionFactory {
                 explainJp = char.glyph,
                 explainReading = char.romaji,
                 explainNote = baseExplain,
+                hintReading = char.romaji,
+                targetWord = char.glyph,
+                targetReading = char.romaji,
+                targetMeaning = char.romaji,
+                nuanceNote = baseExplain,
+                isKanaLookalike = true,
+                sourceItemId = char.id,
                 isReask = isReask,
             )
 
@@ -175,6 +371,12 @@ object KanaQuestionFactory {
                     explainJp = char.glyph,
                     explainReading = char.romaji,
                     explainNote = baseExplain,
+                    targetWord = char.glyph,
+                    targetReading = char.romaji,
+                    targetMeaning = char.romaji,
+                    nuanceNote = baseExplain,
+                    isKanaLookalike = true,
+                    sourceItemId = char.id,
                     isReask = isReask,
                 )
             }
@@ -196,6 +398,11 @@ object KanaQuestionFactory {
         explainJp = word.text,
         explainReading = word.romaji,
         explainEn = word.meaning,
+        targetWord = word.text,
+        targetReading = word.romaji,
+        targetMeaning = word.meaning,
+        isKanaLookalike = false,
+        sourceItemId = word.id,
     )
 
     fun buildRetryQuestion(
@@ -211,6 +418,7 @@ object KanaQuestionFactory {
             ExerciseKind.GLYPH_TO_ROMAJI,
             ExerciseKind.AUDIO_TO_GLYPH,
             ExerciseKind.ODD_ONE_OUT,
+            ExerciseKind.GLYPH_TO_ROMAJI_TYPED,
         ).filter { it != previousKind }
         val picked = candidates[rng.nextInt(candidates.size)]
         return buildQuestionForChar(char, picked, repo, confusions, isReask = true, rng = rng)

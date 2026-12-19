@@ -1,20 +1,8 @@
 package app.kana.learn.ui.lesson
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,14 +18,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.kana.learn.model.AnswerPhase
 import app.kana.learn.model.CompanionProfile
@@ -54,13 +31,7 @@ import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.components.WashiBackground
 import app.kana.learn.ui.components.WashiPattern
 import app.kana.learn.ui.components.dampedErrorShake
-import app.kana.learn.ui.glass.LiquidGlassHeaderPill
-import app.kana.learn.ui.icons.KanaIcons
-import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.ZenMaruFamily
-import app.kana.learn.ui.theme.tabular
 
 @Composable
 fun LessonScreen(
@@ -81,6 +52,16 @@ fun LessonScreen(
     onPlayAudio: (audioKey: String, slow: Boolean) -> Unit,
     onFinishExit: () -> Unit,
     onRetrySession: (() -> Unit)? = null,
+    soundFxEnabled: Boolean = true,
+    hapticsEnabled: Boolean = true,
+    onAcknowledgeIntro: () -> Unit = {},
+    onMarkHintUsed: () -> Unit = {},
+    onCompletePairMatch: (mistakes: Int) -> Unit = {},
+    onTapSentenceTile: (String) -> Unit = {},
+    onRemoveSentenceTile: (Int) -> Unit = {},
+    onClearSentenceTiles: () -> Unit = {},
+    onSubmitSentenceBuild: () -> Unit = {},
+    onCompleteStrokeTrace: (passed: Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (session.finished) {
@@ -97,17 +78,33 @@ fun LessonScreen(
     val reduceMotion = LocalReduceMotion.current
     val question = session.questions.getOrNull(session.currentIndex)
     var slowMode by remember(slowAudioDefault) { mutableStateOf(slowAudioDefault) }
-    var showFurigana by remember { mutableStateOf(true) }
+    // ZERO SPOILER: reading hints stay hidden until user explicitly taps [ふ] on the current question.
+    var furiganaRevealed by remember(question?.id) { mutableStateOf(false) }
     var errorShakeTrigger by remember { mutableIntStateOf(0) }
+    var comboSparkTrigger by remember { mutableIntStateOf(0) }
+    var prevCombo by remember { mutableIntStateOf(session.comboStreak) }
 
     LaunchedEffect(session.currentIndex, session.phase) {
         if (session.phase == AnswerPhase.SOCRATIC_PROBE || session.phase == AnswerPhase.REVEALED_WRONG) {
             errorShakeTrigger += 1
         }
+        if (session.phase == AnswerPhase.REVEALED_CORRECT) {
+            comboSparkTrigger += 1
+        }
     }
 
+    LaunchedEffect(session.comboStreak) {
+        if (session.comboStreak >= 2 && session.comboStreak > prevCombo) {
+            comboSparkTrigger += 1
+        }
+        prevCombo = session.comboStreak
+    }
+
+    // StudyIntroCard handles its own LaunchedEffect(question.id) audio autoplay so audio never double-fires.
     LaunchedEffect(question?.id, audioAutoPlay) {
-        val key = question?.audioKey
+        val q = question ?: return@LaunchedEffect
+        if (q.kind == ExerciseKind.STUDY_INTRO) return@LaunchedEffect
+        val key = q.audioKey
         if (audioAutoPlay && !key.isNullOrBlank()) {
             onPlayAudio(key, slowMode)
         }
@@ -124,13 +121,27 @@ fun LessonScreen(
         label = "lessonProgress",
     )
 
-    val supportsFurigana = question?.kind in setOf(
-        ExerciseKind.JLPT_KANJI_MEANING,
-        ExerciseKind.JLPT_KANJI_READING,
-        ExerciseKind.JLPT_VOCAB_MEANING,
-        ExerciseKind.JLPT_VOCAB_AUDIO,
-        ExerciseKind.JLPT_GRAMMAR_CLOZE,
-        ExerciseKind.JLPT_READING_PASSAGE,
+    val supportsFuriganaHint = question != null &&
+        question.kind != ExerciseKind.STUDY_INTRO &&
+        (
+            question.hintReading.isNotBlank() ||
+                question.kind == ExerciseKind.JLPT_READING_PASSAGE ||
+                (question.kind == ExerciseKind.JLPT_GRAMMAR_CLOZE && question.heroGlyph.contains("["))
+            )
+
+    val isJlpt = question != null && isJlptBreakdownKind(question.kind)
+    val sheetOpen = question != null &&
+        session.mode != LessonMode.DIAGNOSTIC &&
+        (
+            session.phase == AnswerPhase.SOCRATIC_PROBE ||
+                session.phase == AnswerPhase.REVEALED_WRONG ||
+                session.phase == AnswerPhase.MNEMONIC_PROMPT ||
+                (session.phase == AnswerPhase.REVEALED_CORRECT && isJlpt)
+            )
+    val stageAlpha by animateFloatAsState(
+        targetValue = if (sheetOpen) 0.16f else 1f,
+        animationSpec = KanaSprings.smoothOrFade(reduceMotion),
+        label = "lessonStageDim",
     )
 
     WashiBackground(modifier = modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {
@@ -148,86 +159,129 @@ fun LessonScreen(
                     progress = animatedProgress,
                     audioKey = question?.audioKey,
                     slowMode = slowMode,
-                    supportsFurigana = supportsFurigana,
-                    showFurigana = showFurigana,
+                    supportsFuriganaHint = supportsFuriganaHint,
+                    furiganaRevealed = furiganaRevealed,
+                    comboSparkTrigger = comboSparkTrigger,
                     onClose = onClose,
                     onPlay = { key -> onPlayAudio(key, slowMode) },
-                    onToggleSlow = {
-                        slowMode = !slowMode
-                        question?.audioKey?.takeIf { it.isNotBlank() }?.let { onPlayAudio(it, slowMode) }
+                    onToggleFuriganaHint = {
+                        val next = !furiganaRevealed
+                        furiganaRevealed = next
+                        if (next) onMarkHintUsed()
                     },
-                    onToggleFurigana = { showFurigana = !showFurigana },
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (question != null) {
-                    val sheetOpen = session.mode != LessonMode.DIAGNOSTIC && session.phase in setOf(
-                        AnswerPhase.SOCRATIC_PROBE,
-                        AnswerPhase.REVEALED_WRONG,
-                        AnswerPhase.MNEMONIC_PROMPT,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .alpha(if (sheetOpen) 0.14f else 1f)
-                            .dampedErrorShake(errorShakeTrigger),
-                    ) {
-                        AnimatedContent(
-                            targetState = session.currentIndex to question,
-                            contentKey = { (idx, q) -> "${idx}_${q.id}" },
-                            transitionSpec = {
-                                if (reduceMotion) {
-                                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
-                                } else {
-                                    val forward = targetState.first >= initialState.first
-                                    val slideSpec = KanaSprings.snappyOrFade<IntOffset>(false)
-                                    val enter = slideInHorizontally(animationSpec = slideSpec) { w ->
-                                        if (forward) w / 3 else -w / 3
-                                    } + fadeIn(tween(160))
-                                    val exit = slideOutHorizontally(animationSpec = slideSpec) { w ->
-                                        if (forward) -w / 4 else w / 4
-                                    } + fadeOut(tween(130))
-                                    enter togetherWith exit
-                                }
-                            },
-                            label = "lessonPromptProgression",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { (_, animatedQuestion) ->
-                            LessonPromptStage(
-                                session = session,
-                                question = animatedQuestion,
-                                showFurigana = showFurigana,
+                    val stageModifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .alpha(stageAlpha)
+                        .dampedErrorShake(errorShakeTrigger)
+
+                    when (question.kind) {
+                        ExerciseKind.STUDY_INTRO -> {
+                            StudyIntroCard(
+                                question = question,
                                 slowMode = slowMode,
+                                audioAutoPlay = audioAutoPlay,
                                 onPlayAudio = onPlayAudio,
+                                onAcknowledgeIntro = onAcknowledgeIntro,
+                                modifier = stageModifier,
+                            )
+                        }
+
+                        ExerciseKind.SENTENCE_BUILD -> {
+                            SentenceBuilderStage(
+                                session = session,
+                                question = question,
+                                furiganaRevealed = furiganaRevealed,
+                                slowMode = slowMode,
+                                onTapSentenceTile = onTapSentenceTile,
+                                onRemoveSentenceTile = onRemoveSentenceTile,
+                                onClearSentenceTiles = onClearSentenceTiles,
+                                onSubmitSentenceBuild = onSubmitSentenceBuild,
+                                onPlayAudio = onPlayAudio,
+                                modifier = stageModifier,
+                            )
+                        }
+
+                        ExerciseKind.STROKE_TRACE -> {
+                            FingerStrokeCanvas(
+                                question = question,
+                                phase = session.phase,
+                                soundFxEnabled = soundFxEnabled,
+                                hapticsEnabled = hapticsEnabled,
+                                onCompleteStrokeTrace = onCompleteStrokeTrace,
+                                onContinueAfterReveal = onContinueAfterReveal,
+                                modifier = stageModifier,
+                            )
+                        }
+
+                        ExerciseKind.PAIR_MATCH_4X2 -> {
+                            PairMatchStage(
+                                question = question,
+                                soundFxEnabled = soundFxEnabled,
+                                hapticsEnabled = hapticsEnabled,
+                                onCompletePairMatch = onCompletePairMatch,
+                                modifier = stageModifier,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LessonThumbZone(
+                                session = session,
+                                question = question,
+                                soundFxEnabled = soundFxEnabled,
+                                hapticsEnabled = hapticsEnabled,
+                                onSelectOption = onSelectOption,
                                 onTypedInputChange = onTypedInputChange,
                                 onSubmitTyped = onSubmitTyped,
                                 onSpeedSwipe = onSpeedSwipe,
-                                modifier = Modifier.fillMaxSize(),
+                                onContinueAfterReveal = onContinueAfterReveal,
+                            )
+                        }
+
+                        else -> {
+                            LessonPromptStage(
+                                session = session,
+                                question = question,
+                                furiganaRevealed = furiganaRevealed,
+                                slowMode = slowMode,
+                                onToggleSlow = {
+                                    slowMode = !slowMode
+                                    question.audioKey?.takeIf { it.isNotBlank() }?.let { onPlayAudio(it, slowMode) }
+                                },
+                                onPlayAudio = onPlayAudio,
+                                onSpeedSwipe = onSpeedSwipe,
+                                modifier = stageModifier,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LessonThumbZone(
+                                session = session,
+                                question = question,
+                                soundFxEnabled = soundFxEnabled,
+                                hapticsEnabled = hapticsEnabled,
+                                onSelectOption = onSelectOption,
+                                onTypedInputChange = onTypedInputChange,
+                                onSubmitTyped = onSubmitTyped,
+                                onSpeedSwipe = onSpeedSwipe,
+                                onContinueAfterReveal = onContinueAfterReveal,
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    LessonThumbZone(
-                        session = session,
-                        question = question,
-                        onSelectOption = onSelectOption,
-                        onSubmitTyped = onSubmitTyped,
-                        onSpeedSwipe = onSpeedSwipe,
-                        onContinueAfterReveal = onContinueAfterReveal,
-                    )
                 }
             }
 
             if (question != null && session.mode != LessonMode.DIAGNOSTIC) {
+                val pickedGlyph = session.pickedCharGlyph.orEmpty()
+                val expectedGlyph = question.targetWord.ifBlank { question.explainJp }
+                val isKanaLookalikeReveal = question.isKanaLookalike &&
+                    !isJlpt &&
+                    pickedGlyph.length <= 2 &&
+                    expectedGlyph.length <= 2
+
                 when (session.phase) {
-                    AnswerPhase.SOCRATIC_PROBE,
-                    AnswerPhase.REVEALED_WRONG,
-                    AnswerPhase.MNEMONIC_PROMPT,
-                    -> {
+                    AnswerPhase.MNEMONIC_PROMPT -> {
                         SocraticRevealSheet(
                             session = session,
                             question = question,
@@ -240,137 +294,50 @@ fun LessonScreen(
                             onPlayAudio = onPlayAudio,
                         )
                     }
+
+                    AnswerPhase.SOCRATIC_PROBE,
+                    AnswerPhase.REVEALED_WRONG,
+                    -> {
+                        if (isKanaLookalikeReveal) {
+                            SocraticRevealSheet(
+                                session = session,
+                                question = question,
+                                slowMode = slowMode,
+                                onAnswerSocratic = onAnswerSocratic,
+                                onContinue = onContinueAfterReveal,
+                                onMnemonicDraftChange = onMnemonicDraftChange,
+                                onSaveMnemonic = onSaveMnemonic,
+                                onSkipMnemonic = onSkipMnemonic,
+                                onPlayAudio = onPlayAudio,
+                            )
+                        } else {
+                            JlptBreakdownSheet(
+                                session = session,
+                                question = question,
+                                isCorrect = false,
+                                slowMode = slowMode,
+                                onContinue = onContinueAfterReveal,
+                                onPlayAudio = onPlayAudio,
+                            )
+                        }
+                    }
+
+                    AnswerPhase.REVEALED_CORRECT -> {
+                        if (isJlpt) {
+                            JlptBreakdownSheet(
+                                session = session,
+                                question = question,
+                                isCorrect = true,
+                                slowMode = slowMode,
+                                onContinue = onContinueAfterReveal,
+                                onPlayAudio = onPlayAudio,
+                            )
+                        }
+                    }
+
                     else -> Unit
                 }
             }
         }
     }
-}
-
-@Composable
-private fun LessonTopBar(
-    session: LessonSessionState,
-    progress: Float,
-    audioKey: String?,
-    slowMode: Boolean,
-    supportsFurigana: Boolean,
-    showFurigana: Boolean,
-    onClose: () -> Unit,
-    onPlay: (String) -> Unit,
-    onToggleSlow: () -> Unit,
-    onToggleFurigana: () -> Unit,
-) {
-    val palette = KanaThemeTokens.palette
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(palette.studyPlate)
-                .clickable(role = Role.Button, onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = KanaIcons.Close,
-                contentDescription = "Close lesson",
-                tint = palette.inkPrimary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val label = when (session.mode) {
-                    LessonMode.SPEED_ROUND -> "60s sprint"
-                    LessonMode.DIAGNOSTIC -> diagnosticMilestoneLabel(session.currentIndex)
-                    else -> session.title
-                }
-                Text(
-                    text = label,
-                    color = palette.inkSecondary,
-                    style = KanaType.footnote,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                val counter = if (session.mode == LessonMode.SPEED_ROUND) {
-                    "${session.speedSecondsLeft}s"
-                } else {
-                    "${(session.currentIndex + 1).coerceAtMost(session.questions.size)}/${session.questions.size}"
-                }
-                Text(
-                    text = counter,
-                    color = if (session.mode == LessonMode.SPEED_ROUND && session.speedSecondsLeft <= 10) {
-                        palette.vermilion
-                    } else {
-                        palette.inkSecondary
-                    },
-                    style = KanaType.footnote.tabular(),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(palette.wakeUnlit),
-            ) {
-                val fillFrac = if (session.mode == LessonMode.SPEED_ROUND) {
-                    (session.speedSecondsLeft / 60f).coerceIn(0f, 1f)
-                } else {
-                    progress
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fillFrac)
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(palette.vermilion),
-                )
-            }
-        }
-
-        if (!audioKey.isNullOrBlank()) {
-            UnifiedStudioAudioPill(
-                slowMode = slowMode,
-                onPlay = { onPlay(audioKey) },
-                onToggleSlow = onToggleSlow,
-            )
-        }
-
-        if (supportsFurigana) {
-            LiquidGlassHeaderPill(
-                onClick = onToggleFurigana,
-                tintColor = if (showFurigana) palette.indigoSoft else null,
-                isTinted = showFurigana,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = "ふ",
-                    color = if (showFurigana) palette.indigo else palette.inkMuted,
-                    style = KanaType.subhead.copy(
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Black,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-private fun diagnosticMilestoneLabel(index: Int): String = when {
-    index < 10 -> "First 10"
-    index < 20 -> "Middle 10"
-    else -> "Final 10"
 }

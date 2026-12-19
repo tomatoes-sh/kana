@@ -37,7 +37,24 @@ data class SrsCard(
     val cardOrd: Int = 0,
     val queueOrd: Int = 0,
     val introducedDay: String? = null,
-)
+) {
+    /**
+     * Bidirectional Anki sibling card direction derived deterministically from
+     * [cardOrd] and [id] so it persists losslessly across SQLite v2 without schema drift:
+     * - "recognition" (cardOrd = 0, suffix "::rec"): JP -> Reading + Meaning
+     * - "recall" (cardOrd = 1, suffix "::prod"): Meaning / Audio -> JP
+     */
+    val cardDirection: String
+        get() = if (cardOrd == 1 || id.endsWith("::prod")) DIRECTION_RECALL else DIRECTION_RECOGNITION
+
+    val isProductionCard: Boolean
+        get() = cardDirection == DIRECTION_RECALL
+
+    companion object {
+        const val DIRECTION_RECOGNITION = "recognition"
+        const val DIRECTION_RECALL = "recall"
+    }
+}
 
 @Serializable
 data class EvidenceCheck(

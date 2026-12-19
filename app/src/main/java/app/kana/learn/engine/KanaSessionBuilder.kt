@@ -12,7 +12,10 @@ import app.kana.learn.model.LessonQuestion
 import app.kana.learn.model.LessonSessionState
 import app.kana.learn.model.MasteryRecord
 import app.kana.learn.model.ScriptType
+import app.kana.learn.model.SrsCard
+import app.kana.learn.model.SrsState
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.random.Random
 
 data class DiagnosticAnswer(
@@ -135,6 +138,15 @@ object KanaSessionBuilder {
         )
     }
 
+    /**
+     * Proven Anki-first Intraday Encoding -> Step 1 -> Step 2 Active Recall Ladder:
+     * 1. Prepend up to 3-4 crisp `STUDY_INTRO` encoding cards for unseen/low-mastery kana.
+     * 2. Step 1 (Fast Discrimination): `CONTRAST_PAIR` / `AUDIO_TO_GLYPH` / `ROMAJI_TO_GLYPH` / `ODD_ONE_OUT`.
+     * 3. Rapid `PAIR_MATCH_4X2` to break chart-order dependence and create >= 3-question spacing.
+     * 4. Step 2 (Active Recall Production, >= 3 slots after Step 1): `STROKE_TRACE` for lookalike
+     *    cluster characters and `GLYPH_TO_ROMAJI_TYPED` for typed recall, plus unlocked `WORD_READING`.
+     * Strictly preserves anti-serial gojuon non-adjacency across the full session.
+     */
     fun buildUnitSession(
         unit: KanaPathUnit,
         repo: CurriculumRepository,
@@ -148,18 +160,29 @@ object KanaSessionBuilder {
         val meta = repo.kanaUnitMetaById[unit.id]
         val drillFocus = meta?.drillFocus ?: if (unit.kind == "cluster") "cluster" else "mix"
         val minimalMap = buildMinimalPairMap(meta?.minimalPairs)
-        val targetTotal = unit.exerciseCount.coerceIn(8, 12)
 
-        val words = KanaQuestionFactory.pickUnlockedWords(unit, repo, unlockedCharIds, if (drillFocus == "word_lab") 5 else 2, rng)
-        val charSlots = max(5, targetTotal - words.size)
-        val orderedChars = KanaQuestionFactory.sampleWeightedUnitChars(unitChars, charSlots, masteryMap, confusions, rng)
-        val rotation = selectFormatRotation(drillFocus, audioEnabled)
+        // 1. Identify up to 3-4 unseen / low-mastery chars for STUDY_INTRO encoding
+        val unseenChars = unitChars.filter { (masteryMap[it.id]?.level ?: 0) == 0 }
+        val maxIntros = if (unitChars.size == 4) 4 else 3
+        val introChars = if (unseenChars.isNotEmpty()) {
+            AntiSerialShuffler.antiSerialShuffle(unseenChars, rng).take(min(maxIntros, unseenChars.size))
+        } else {
+            emptyList()
+        }
+        val introQuestions = introChars.map { ch -> KanaQuestionFactory.buildStudyIntroQuestion(ch, repo) }
 
-        val charQuestions = orderedChars.mapIndexed { idx, ch ->
-            var kind = rotation[idx % rotation.size]
-            if (kind == ExerciseKind.GLYPH_TO_ROMAJI && (masteryMap[ch.id]?.level ?: 0) >= 2) {
-                kind = ExerciseKind.GLYPH_TO_ROMAJI_TYPED
-            }
+        // 2. Step 1 (Fast Discrimination) - covers all introChars first, padded to >= 3 slots
+        val step1Formats = selectStep1Formats(drillFocus, audioEnabled)
+        val step1Count = max(4, introChars.size)
+        val step1Pool = if (introChars.isNotEmpty()) {
+            val extras = unitChars.filter { ch -> introChars.none { it.id == ch.id } }
+            val combined = (introChars + AntiSerialShuffler.fisherYates(extras, rng)).take(step1Count)
+            AntiSerialShuffler.antiSerialShuffle(combined, rng)
+        } else {
+            KanaQuestionFactory.sampleWeightedUnitChars(unitChars, max(4, unit.exerciseCount / 2), masteryMap, confusions, rng)
+        }
+        val step1Questions = step1Pool.mapIndexed { idx, ch ->
+            val kind = step1Formats[idx % step1Formats.size]
             KanaQuestionFactory.buildQuestionForChar(
                 char = ch,
                 kind = kind,
@@ -169,15 +192,122 @@ object KanaSessionBuilder {
                 rng = rng,
             )
         }
+
+        // 3. Rapid 4x2 Pair Match (breaks chart-order dependence & widens Step 1 -> Step 2 gap)
+        val pairMatchQuestion = if (unitChars.size >= 2) {
+            KanaQuestionFactory.buildPairMatchQuestion(unitChars, repo, rng)
+        } else {
+            null
+        }
+
+        // 4. Step 2 (Active Recall Production: STROKE_TRACE for lookalikes + GLYPH_TO_ROMAJI_TYPED)
+        // Guarantee BOTH >= 3 questions between Check A & Check B AND zero gojuon 3-runs.
+        val rawStep2 = if (introChars.isNotEmpty()) {
+            val extraStep2 = unitChars.filter { ch -> introChars.none { it.id == ch.id } }
+            (introChars + AntiSerialShuffler.fisherYates(extraStep2, rng)).take(max(3, introChars.size))
+        } else {
+            KanaQuestionFactory.sampleWeightedUnitChars(unitChars, 4, masteryMap, confusions, rng)
+        }
+        val step2TargetChars = orderStep2WithSeparation(rawStep2, step1Pool, hasPairMatch = pairMatchQuestion != null, rng = rng)
+
+        var strokeTraceUsed = 0
+        val maxStrokeTraces = if (drillFocus == "cluster") 2 else 1
+        val step2Questions = step2TargetChars.mapIndexed { idx, ch ->
+            val shouldTrace = strokeTraceUsed < maxStrokeTraces && (
+                ch.id in KanaQuestionFactory.STROKE_TRACE_PRIORITY_IDS ||
+                    (drillFocus == "cluster" && idx == 0)
+                )
+            if (shouldTrace) {
+                strokeTraceUsed += 1
+                KanaQuestionFactory.buildStrokeTraceQuestion(ch)
+            } else {
+                val kind = when {
+                    drillFocus == "audio_lab" && audioEnabled && idx % 2 == 1 -> ExerciseKind.AUDIO_TO_GLYPH
+                    idx % 3 == 2 -> ExerciseKind.CONTRAST_PAIR
+                    else -> ExerciseKind.GLYPH_TO_ROMAJI_TYPED
+                }
+                KanaQuestionFactory.buildQuestionForChar(
+                    char = ch,
+                    kind = kind,
+                    repo = repo,
+                    confusions = confusions,
+                    priorityDistractorIds = minimalMap[ch.id].orEmpty(),
+                    rng = rng,
+                )
+            }
+        }
+
+        // 5. Unlocked Kana word readings (strictly from unlockedCharIds)
+        val wordCap = if (drillFocus == "word_lab") 3 else 1
+        val words = KanaQuestionFactory.pickUnlockedWords(unit, repo, unlockedCharIds, wordCap, rng)
         val wordQuestions = words.map { KanaQuestionFactory.buildWordReadingQuestion(it) }
+
+        val assembled = buildList {
+            addAll(introQuestions)
+            addAll(step1Questions)
+            if (pairMatchQuestion != null) add(pairMatchQuestion)
+            addAll(step2Questions)
+            addAll(wordQuestions)
+        }
+
+        val repaired = repairBoundaryGojuonRuns(assembled, repo)
         return LessonSessionState(
             mode = LessonMode.KANA_UNIT,
             title = unit.title,
             subtitle = unit.subtitle,
             unitId = unit.id,
             chapterIndex = meta?.order ?: 1,
-            questions = KanaQuestionFactory.interleaveWords(charQuestions, wordQuestions).take(12),
+            questions = repaired,
         )
+    }
+
+    /**
+     * Enrolls bidirectional FSRS-5 sibling cards (`::rec` and `::prod`) sharing the same
+     * `noteId` for every practiced Kana character in a completed unit.
+     */
+    fun enrollCardsForKanaUnit(
+        practicedCharIds: List<String>,
+        repo: CurriculumRepository,
+        baseQueueOrd: Int = 0,
+        nowMs: Long = System.currentTimeMillis(),
+        rng: Random = Random.Default,
+    ): List<SrsCard> {
+        val chars = practicedCharIds.distinct().mapNotNull { repo.kanaById[it] }
+        if (chars.isEmpty()) return emptyList()
+        val shuffled = AntiSerialShuffler.antiSerialShuffle(chars, rng)
+        val recCards = shuffled.mapIndexed { idx, ch ->
+            SrsCard(
+                id = "kana_${ch.id}::rec",
+                deckId = "kana",
+                state = SrsState.NEW.id,
+                dueAt = nowMs,
+                frontText = ch.glyph,
+                readingText = ch.romaji,
+                backText = ch.romaji,
+                exampleJp = ch.socratic.visualCue,
+                wordAudio = ch.glyph,
+                noteId = "note_kana_${ch.id}",
+                cardOrd = 0,
+                queueOrd = baseQueueOrd + idx,
+            )
+        }
+        val prodCards = shuffled.mapIndexed { idx, ch ->
+            SrsCard(
+                id = "kana_${ch.id}::prod",
+                deckId = "kana",
+                state = SrsState.NEW.id,
+                dueAt = nowMs,
+                frontText = ch.romaji,
+                readingText = ch.romaji,
+                backText = ch.glyph,
+                exampleJp = ch.socratic.visualCue,
+                wordAudio = ch.glyph,
+                noteId = "note_kana_${ch.id}",
+                cardOrd = 1,
+                queueOrd = baseQueueOrd + shuffled.size + idx,
+            )
+        }
+        return recCards + prodCards
     }
 
     fun buildSpeedSwipeSession(
@@ -205,12 +335,17 @@ object KanaSessionBuilder {
         audioEnabled: Boolean = true,
         rng: Random = Random.Default,
     ): LessonSessionState {
-        val target = repo.kanaById[leechCharId]
-            ?: return LessonSessionState(LessonMode.LEECH_DRILL, "Leech Contrast Drill", "No target found")
-        val empirical = KanaQuestionFactory.empiricalConfusionsFor(leechCharId, confusions)
+        val normalizedId = leechCharId.substringBefore("::")
+        val target = repo.kanaById[normalizedId]
+            ?: return LessonSessionState(
+                LessonMode.LEECH_DRILL,
+                "Twin Mix-up Drill",
+                "Spot subtle stroke differences against lookalikes",
+            )
+        val empirical = KanaQuestionFactory.empiricalConfusionsFor(normalizedId, confusions)
         val partners = (empirical + target.confusableWith)
             .distinct()
-            .filter { it != leechCharId }
+            .filter { it != normalizedId }
             .mapNotNull { repo.kanaById[it] }
             .take(3)
         val rawPool = listOf(target, target, target, target) + partners + partners.take(2)
@@ -220,10 +355,11 @@ object KanaSessionBuilder {
         } else {
             listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.GLYPH_TO_ROMAJI_TYPED, ExerciseKind.ODD_ONE_OUT)
         }
+        // ZERO SPOILER: never place the target answer glyph or reading in title or subtitle.
         return LessonSessionState(
             mode = LessonMode.LEECH_DRILL,
-            title = "Leech Contrast: ${target.glyph}",
-            subtitle = "Targeted drills against ${target.glyph}'s top lookalikes",
+            title = "Twin Mix-up Drill",
+            subtitle = "Spot subtle stroke differences against lookalikes",
             questions = sequence.mapIndexed { idx, ch ->
                 KanaQuestionFactory.buildQuestionForChar(ch, formats[idx % formats.size], repo, confusions, rng = rng)
             },
@@ -275,15 +411,104 @@ object KanaSessionBuilder {
         .take(3)
         .map { ch -> HomeUnitPreviewItem(ch.glyph, ch.romaji, ch.socratic.featureTag, ch.glyph) }
 
-    private fun selectFormatRotation(drillFocus: String, audioEnabled: Boolean): List<ExerciseKind> = when (drillFocus) {
-        "word_lab" -> if (audioEnabled) listOf(ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.GLYPH_TO_ROMAJI_TYPED, ExerciseKind.ROMAJI_TO_GLYPH)
-        else listOf(ExerciseKind.GLYPH_TO_ROMAJI_TYPED, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.CONTRAST_PAIR)
-        "audio_lab" -> if (audioEnabled) listOf(ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ROMAJI_TO_GLYPH)
-        else listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.GLYPH_TO_ROMAJI)
-        "boss" -> if (audioEnabled) listOf(ExerciseKind.GLYPH_TO_ROMAJI_TYPED, ExerciseKind.CONTRAST_PAIR, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ROMAJI_TO_GLYPH)
-        else listOf(ExerciseKind.GLYPH_TO_ROMAJI_TYPED, ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH)
-        else -> if (audioEnabled) listOf(ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.GLYPH_TO_ROMAJI, ExerciseKind.ODD_ONE_OUT, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.GLYPH_TO_ROMAJI_TYPED)
-        else listOf(ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.GLYPH_TO_ROMAJI, ExerciseKind.ODD_ONE_OUT, ExerciseKind.GLYPH_TO_ROMAJI_TYPED)
+    private fun selectStep1Formats(drillFocus: String, audioEnabled: Boolean): List<ExerciseKind> = when (drillFocus) {
+        "word_lab" -> if (audioEnabled) {
+            listOf(ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.GLYPH_TO_ROMAJI)
+        } else {
+            listOf(ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.GLYPH_TO_ROMAJI)
+        }
+        "audio_lab" -> if (audioEnabled) {
+            listOf(ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.CONTRAST_PAIR, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ROMAJI_TO_GLYPH)
+        } else {
+            listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.GLYPH_TO_ROMAJI)
+        }
+        "boss" -> if (audioEnabled) {
+            listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ODD_ONE_OUT, ExerciseKind.ROMAJI_TO_GLYPH)
+        } else {
+            listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ODD_ONE_OUT, ExerciseKind.ROMAJI_TO_GLYPH)
+        }
+        else -> if (audioEnabled) {
+            listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.ODD_ONE_OUT, ExerciseKind.GLYPH_TO_ROMAJI)
+        } else {
+            listOf(ExerciseKind.CONTRAST_PAIR, ExerciseKind.ROMAJI_TO_GLYPH, ExerciseKind.ODD_ONE_OUT, ExerciseKind.GLYPH_TO_ROMAJI)
+        }
+    }
+
+    /**
+     * Orders Step 2 characters with anti-serial shuffling while guaranteeing that every
+     * character present in [step1Pool] appears at least 3 question slots after its Step 1 check.
+     */
+    private fun orderStep2WithSeparation(
+        candidates: List<KanaChar>,
+        step1Pool: List<KanaChar>,
+        hasPairMatch: Boolean,
+        rng: Random,
+    ): List<KanaChar> {
+        if (candidates.size <= 1) return candidates
+        val gapOffset = step1Pool.size + if (hasPairMatch) 1 else 0
+        val step1IndexById = step1Pool.mapIndexed { idx, c -> c.id to idx }.toMap()
+
+        fun satisfiesSeparation(order: List<KanaChar>): Boolean =
+            order.withIndex().all { (j, c) ->
+                val i = step1IndexById[c.id] ?: return@all true
+                (gapOffset + j) - i >= 3
+            }
+
+        var best = AntiSerialShuffler.antiSerialShuffle(candidates, rng)
+        if (satisfiesSeparation(best)) return best
+
+        repeat(20) {
+            val attempt = AntiSerialShuffler.antiSerialShuffle(candidates, rng)
+            if (satisfiesSeparation(attempt)) return attempt
+            best = attempt
+        }
+
+        // Deterministic fallback: sort by Step 1 index (preserving earliest-first order) then repair any 3-run
+        val ordered = candidates.sortedBy { step1IndexById[it.id] ?: Int.MAX_VALUE }.toMutableList()
+        if (ordered.size >= 3 && (AntiSerialShuffler.isAscendingGojuonOrder(ordered) || AntiSerialShuffler.hasGojuonRun(ordered, 3))) {
+            val tmp = ordered[0]
+            ordered[0] = ordered[1]
+            ordered[1] = tmp
+        }
+        return ordered
+    }
+
+    /**
+     * Final safety pass ensuring no cross-phase boundary ever forms a 3-item ascending
+     * gojuon run while keeping STUDY_INTRO strictly before Step 1 and Step 1 strictly before Step 2.
+     */
+    private fun repairBoundaryGojuonRuns(
+        questions: List<LessonQuestion>,
+        repo: CurriculumRepository,
+    ): List<LessonQuestion> {
+        val result = questions.toMutableList()
+        val firstNonIntro = result.indexOfFirst { it.kind != ExerciseKind.STUDY_INTRO }.let { if (it < 0) result.size else it }
+        val pairIdx = result.indexOfFirst { it.kind == ExerciseKind.PAIR_MATCH_4X2 }.let { if (it < 0) result.size else it }
+        val step2Start = if (pairIdx < result.size) pairIdx + 1 else result.size
+        val step2End = result.indexOfLast { it.targetCharId != null }.let { if (it < step2Start) step2Start else it + 1 }
+
+        for (attempt in 0 until 12) {
+            val seq = result.mapNotNull { it.targetCharId?.let(repo.kanaById::get) }
+            if (seq.size < 3 || (!AntiSerialShuffler.isAscendingGojuonOrder(seq) && !AntiSerialShuffler.hasGojuonRun(seq, 3))) {
+                return result
+            }
+            when (attempt % 3) {
+                0 -> if (firstNonIntro >= 2) {
+                    result.subList(0, firstNonIntro).reverse()
+                }
+                1 -> if (pairIdx - firstNonIntro >= 2) {
+                    val tmp = result[firstNonIntro]
+                    result[firstNonIntro] = result[pairIdx - 1]
+                    result[pairIdx - 1] = tmp
+                }
+                else -> if (step2End - step2Start >= 2) {
+                    val tmp = result[step2Start]
+                    result[step2Start] = result[step2End - 1]
+                    result[step2End - 1] = tmp
+                }
+            }
+        }
+        return result
     }
 
     private fun buildMinimalPairMap(minimalPairs: List<List<String>>?): Map<String, List<String>> {

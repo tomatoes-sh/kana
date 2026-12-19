@@ -89,9 +89,10 @@ object Fsrs5Engine {
         correct: Boolean,
         responseMs: Long,
         hadSocraticHelp: Boolean = false,
+        usedHint: Boolean = false,
     ): SrsGrade = when {
         !correct -> SrsGrade.AGAIN
-        hadSocraticHelp || responseMs >= 4200L -> SrsGrade.HARD
+        hadSocraticHelp || usedHint || responseMs >= 4200L -> SrsGrade.HARD
         responseMs < 1800L -> SrsGrade.EASY
         else -> SrsGrade.GOOD
     }
@@ -615,6 +616,45 @@ object Fsrs5Engine {
     ): ReviewStatsSummary = FsrsAnalytics.computeReviewStats(cards, logs, nowMs, zoneId)
 
     fun buryCard(card: SrsCard, todayDayKey: String): SrsCard = card.copy(buriedUntilDay = todayDayKey)
+
+    /**
+     * Anki sibling burying: given a graded card and a collection of cards, buries all
+     * non-suspended sibling cards sharing the same non-blank [SrsCard.noteId] until after
+     * [todayDayKey], so reviewing Recognition today automatically buries Production until tomorrow.
+     */
+    fun burySiblingsForNote(
+        cards: List<SrsCard>,
+        gradedCard: SrsCard,
+        todayDayKey: String,
+    ): List<SrsCard> {
+        val noteId = gradedCard.noteId
+        if (noteId.isBlank()) return cards
+        return cards.map { card ->
+            if (card.id != gradedCard.id && card.noteId == noteId && !card.suspended) {
+                card.copy(buriedUntilDay = todayDayKey)
+            } else {
+                card
+            }
+        }
+    }
+
+    /**
+     * Pure Anki scheduling + automatic sibling burying for a single review grade.
+     */
+    fun scheduleCardAndBurySiblings(
+        cards: List<SrsCard>,
+        cardId: String,
+        grade: SrsGrade,
+        nowMs: Long = System.currentTimeMillis(),
+        preset: FsrsPreset = FsrsPreset.DEFAULT,
+        todayDayKey: String = MasteryEngine.getLocalDayKey(nowMs),
+    ): Pair<SrsCard?, List<SrsCard>> {
+        val target = cards.firstOrNull { it.id == cardId } ?: return null to cards
+        val updated = scheduleCard(target, grade, nowMs, preset, todayDayKey)
+        val replaced = cards.map { if (it.id == cardId) updated else it }
+        return updated to burySiblingsForNote(replaced, updated, todayDayKey)
+    }
+
     fun toggleSuspendCard(card: SrsCard): SrsCard = card.copy(suspended = !card.suspended)
     fun setCardFlag(card: SrsCard, flag: CardFlag): SrsCard = card.copy(flag = flag.code)
 }

@@ -1,53 +1,42 @@
 package app.kana.learn.ui.lesson
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.kana.learn.model.CompanionProfile
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.model.LessonMode
 import app.kana.learn.model.LessonSessionState
-import app.kana.learn.ui.components.CelebrationStage
-import app.kana.learn.ui.components.InsetGroupedRow
-import app.kana.learn.ui.components.InsetGroupedSection
-import app.kana.learn.ui.components.KanaAssetImage
-import app.kana.learn.ui.components.SpringKeycap
-import app.kana.learn.ui.components.StudyPlate
-import app.kana.learn.ui.components.WashiBackground
-import app.kana.learn.ui.components.WashiPattern
-import app.kana.learn.ui.components.concentricRadius
-import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.ZenMaruFamily
-import app.kana.learn.ui.theme.tabular
+import app.kana.learn.ui.components.*
+import app.kana.learn.ui.motion.RollingNumberText
+import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.*
+import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
+/**
+ * Lesson completion view showcasing the 120fps CelebrationStage (hopping Shiba + fanning Kurama +
+ * vermilion Hanko slam) paired with Apple .numericText() RollingNumberText for XP, accuracy, and maxCombo.
+ */
 @Composable
 fun LessonCompleteView(
     session: LessonSessionState,
@@ -57,15 +46,33 @@ fun LessonCompleteView(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = LocalReduceMotion.current
     val scrollState = rememberScrollState()
-    LaunchedEffect(session.unitId, session.finished) { scrollState.scrollTo(0) }
 
     val totalAnswered = (session.correctCount + session.wrongCount).coerceAtLeast(1)
     val accuracyPct = ((session.correctCount * 100.0) / totalAnswered).roundToInt().coerceIn(0, 100)
+    val earnedXp = session.correctCount * 10 + 25
+    val bestCombo = maxOf(session.maxCombo, session.comboStreak, session.combo)
     val medianMs = remember(session.responseTimesMs) {
         val sorted = session.responseTimesMs.filter { it > 0L }.sorted()
         if (sorted.isEmpty()) null else sorted[sorted.size / 2]
     }
+
+    var shownXp by remember(session.unitId, session.finished) { mutableIntStateOf(if (reduceMotion) earnedXp else 0) }
+    var shownAcc by remember(session.unitId, session.finished) { mutableIntStateOf(if (reduceMotion) accuracyPct else 0) }
+    var shownCombo by remember(session.unitId, session.finished) { mutableIntStateOf(if (reduceMotion) bestCombo else 0) }
+
+    LaunchedEffect(session.unitId, session.finished, reduceMotion) {
+        scrollState.scrollTo(0)
+        if (reduceMotion) {
+            shownXp = earnedXp; shownAcc = accuracyPct; shownCombo = bestCombo
+        } else {
+            delay(140L); shownXp = earnedXp
+            delay(90L); shownAcc = accuracyPct
+            delay(90L); shownCombo = bestCombo
+        }
+    }
+
     val gateFailed = session.mode == LessonMode.KATAKANA_GATE && session.gatePassed == false
     val heading = when {
         session.mode == LessonMode.DIAGNOSTIC -> "Baseline complete"
@@ -94,27 +101,13 @@ fun LessonCompleteView(
     }
 
     WashiBackground(modifier = modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // Celebratory craft scene (hinoki hanko + golden origami tsuru) with spring vermilion 済 stamp
                     CelebrationStage(
-                        videoAssetPath = KanaAssets.VIDEO_CELEBRATE_KOKO,
                         posterDrawableName = if (gateFailed) KanaAssets.SPOT_LOOKALIKE else KanaAssets.CELEBRATE_POSTER_KOKO,
                         stampText = stamp,
                         title = heading,
@@ -122,45 +115,26 @@ fun LessonCompleteView(
                         showConfetti = !gateFailed,
                     )
 
-                    StudyPlate(
-                        elevated = false,
-                        cornerRadius = 20.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    StudyPlate(elevated = false, cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                text = quip,
-                                color = palette.inkPrimary,
-                                style = KanaType.subhead,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                MetricTile(
+                            Text(quip, color = palette.inkPrimary, style = KanaType.subhead)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RollingMetricTile("XP", shownXp, "Earned", palette.vermilion, Modifier.weight(1f), prefix = "+")
+                                RollingMetricTile(
                                     label = "Accuracy",
-                                    value = "$accuracyPct%",
-                                    sub = "${session.correctCount} of $totalAnswered",
+                                    value = shownAcc,
+                                    sub = "${session.correctCount}/$totalAnswered",
                                     accent = if (accuracyPct >= 80) palette.ankiReviewGreen else palette.amber,
                                     modifier = Modifier.weight(1f),
+                                    suffix = "%",
                                 )
-                                MetricTile(
-                                    label = "Median speed",
-                                    value = formatSpeedMs(medianMs),
-                                    sub = if (medianMs != null && medianMs < 2000L) "Sub-2s reflex" else "Per item",
-                                    accent = palette.ankiNewBlue,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                RollingMetricTile("Best streak", shownCombo, formatSpeedMs(medianMs), palette.ankiNewBlue, Modifier.weight(1f), suffix = "x")
                             }
                         }
                     }
 
                     session.newlyUnlockedSticker?.takeIf { it.isNotBlank() }?.let { sticker ->
-                        StudyPlate(
-                            elevated = false,
-                            cornerRadius = 20.dp,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                        StudyPlate(elevated = false, cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -175,25 +149,15 @@ fun LessonCompleteView(
                                     fallbackLabel = "Sticker",
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "Chapter sticker unlocked",
-                                        color = palette.vermilion,
-                                        style = KanaType.headline,
-                                    )
-                                    Text(
-                                        text = "Added to your Keepsakes Shelf.",
-                                        color = palette.inkSecondary,
-                                        style = KanaType.subhead,
-                                    )
+                                    Text("Chapter sticker unlocked", color = palette.vermilion, style = KanaType.headline)
+                                    Text("Added to your Keepsakes Shelf.", color = palette.inkSecondary, style = KanaType.subhead)
                                 }
                             }
                         }
                     }
 
                     if (unlockedBadges.isNotEmpty()) {
-                        InsetGroupedSection(
-                            header = "New keepsakes (${unlockedBadges.size})",
-                        ) {
+                        InsetGroupedSection(header = "New keepsakes (${unlockedBadges.size})") {
                             unlockedBadges.forEachIndexed { idx, badge ->
                                 InsetGroupedRow(
                                     title = badge.title,
@@ -224,11 +188,10 @@ fun LessonCompleteView(
                         )
                     }
 
-                    // Explicit newly-enrolled Anki card summary feeding directly into Review
                     if (session.enrolledCardLabels.isNotEmpty()) {
                         EnrolledCardSummarySection(
                             header = "Added to Anki Review (${session.enrolledCardLabels.size})",
-                            footer = "These cards are now queued in your Review tab under FSRS-5 scheduling.",
+                            footer = "Queued in your Review tab under bidirectional FSRS-5 scheduling.",
                             accentColor = palette.ankiNewBlue,
                             items = session.enrolledCardLabels,
                         )
@@ -246,55 +209,79 @@ fun LessonCompleteView(
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.canvas),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().background(palette.canvas)) {
                 HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (gateFailed && onRetry != null) {
-                        SpringKeycap(
-                            onClick = onRetry,
-                            containerColor = palette.canvasAlt,
-                            contentColor = palette.inkPrimary,
-                            borderColor = Color.Transparent,
-                            cornerRadius = 16.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                        ) {
-                            Text(
-                                text = "Try again",
-                                color = palette.inkPrimary,
-                                style = KanaType.headline,
-                            )
-                        }
+                        CompleteCtaButton("Try again", palette.studyPlate, palette.inkPrimary, onRetry, Modifier.weight(1f))
                     }
-                    SpringKeycap(
-                        onClick = onDone,
+                    CompleteCtaButton(
+                        label = if (session.mode == LessonMode.DIAGNOSTIC) "Open Home" else "Done",
                         containerColor = palette.vermilion,
                         contentColor = Color.White,
-                        borderColor = Color.Transparent,
-                        cornerRadius = 16.dp,
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(56.dp),
-                    ) {
-                        Text(
-                            text = if (session.mode == LessonMode.DIAGNOSTIC) "Open Home" else "Done",
-                            color = Color.White,
-                            style = KanaType.headline,
-                        )
-                    }
+                        onClick = onDone,
+                        modifier = Modifier.weight(1.3f),
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompleteCtaButton(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .height(52.dp)
+            .iosPressScale(pressed = pressed)
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = contentColor, style = KanaType.headline)
+    }
+}
+
+@Composable
+private fun RollingMetricTile(
+    label: String,
+    value: Int,
+    sub: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    prefix: String = "",
+    suffix: String = "",
+) {
+    val palette = KanaThemeTokens.palette
+    val innerRadius = concentricRadius(20.dp, 8.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(innerRadius))
+            .background(palette.elevatedL2)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(label, color = palette.inkSecondary, style = KanaType.caption1, maxLines = 1)
+        RollingNumberText(
+            value = value,
+            prefix = prefix,
+            suffix = suffix,
+            color = accent,
+            style = KanaType.title3.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Black),
+        )
+        Text(sub, color = palette.inkSecondary, style = KanaType.caption1.tabular(), maxLines = 1)
     }
 }
 
@@ -311,25 +298,13 @@ private fun EnrolledCardSummarySection(
 
     InsetGroupedSection(
         header = header,
-        headerTrailing = {
-            Text(
-                text = "Anki v3",
-                color = accentColor,
-                style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
-            )
-        },
+        headerTrailing = { Text("FSRS-5", color = accentColor, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold)) },
         footer = if (overflow > 0) "+$overflow more cards enrolled. $footer" else footer,
     ) {
         visible.forEachIndexed { idx, (front, meaning) ->
             InsetGroupedRow(
                 title = front,
-                trailing = {
-                    Text(
-                        text = meaning,
-                        color = palette.inkSecondary,
-                        style = KanaType.subhead,
-                    )
-                },
+                trailing = { Text(meaning, color = palette.inkSecondary, style = KanaType.subhead) },
                 showDivider = idx < visible.lastIndex,
                 dividerLeadingInset = 16.dp,
             )
@@ -337,45 +312,7 @@ private fun EnrolledCardSummarySection(
     }
 }
 
-@Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    sub: String,
-    accent: Color,
-    modifier: Modifier,
-) {
-    val palette = KanaThemeTokens.palette
-    val innerRadius = concentricRadius(20.dp, 8.dp)
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(innerRadius))
-            .background(palette.canvasAlt)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = label,
-            color = palette.inkSecondary,
-            style = KanaType.caption1,
-        )
-        Text(
-            text = value,
-            color = accent,
-            style = KanaType.title2.copy(
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Black,
-            ).tabular(),
-        )
-        Text(
-            text = sub,
-            color = palette.inkSecondary,
-            style = KanaType.footnote.copy(fontWeight = FontWeight.Normal).tabular(),
-        )
-    }
-}
-
 private fun formatSpeedMs(ms: Long?): String {
-    if (ms == null || ms <= 0L) return "N/A"
-    return if (ms < 1000L) "${ms}ms" else String.format("%.1fs", ms / 1000.0)
+    if (ms == null || ms <= 0L) return "Median"
+    return if (ms < 1000L) "${ms}ms med" else String.format(Locale.US, "%.1fs med", ms / 1000.0)
 }

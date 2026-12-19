@@ -15,20 +15,23 @@ import app.kana.learn.data.BackupAndApkgImporter
 import app.kana.learn.data.CurriculumRepository
 import app.kana.learn.data.DeckCountRow
 import app.kana.learn.data.KanaDatabase
-import app.kana.learn.engine.AntiSerialShuffler
 import app.kana.learn.engine.DiagnosticAnswer
 import app.kana.learn.engine.Fsrs5Engine
 import app.kana.learn.engine.FsrsAnalytics
 import app.kana.learn.engine.FsrsPreset
 import app.kana.learn.engine.GateAnswer
+import app.kana.learn.engine.JlptQuestionFactory
+import app.kana.learn.engine.KanaSessionBuilder
 import app.kana.learn.engine.MasteryEngine
 import app.kana.learn.engine.SessionBuilders
 import app.kana.learn.model.AppUiState
 import app.kana.learn.model.CardFlag
 import app.kana.learn.model.CustomDeck
 import app.kana.learn.model.DeckSummary
+import app.kana.learn.model.GlobalSearchResult
 import app.kana.learn.model.JlptGrammarPoint
 import app.kana.learn.model.JlptKanji
+import app.kana.learn.model.JlptVocabWord
 import app.kana.learn.model.LessonMode
 import app.kana.learn.model.LessonOption
 import app.kana.learn.model.NavTab
@@ -72,6 +75,10 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     internal val lessonOps = KanaViewModelLessonOps(this)
     internal var speedTimerJob: Job? = null
 
+    // Cached from DB during refreshFromDbLocked so startUnit remains instant and zero-I/O
+    internal var enrolledJlptItemIds: Set<String> = emptySet()
+    internal var weakJlptItemIdsByLevel: Map<String, List<String>> = emptyMap()
+
     private val dbMutex = Mutex()
     private var cooldownRefreshJob: Job? = null
     private var lastReviewedCardId: String? = null
@@ -79,6 +86,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     private var forceLearnAhead: Boolean = false
     private var undoToastLabel: String? = null
     private var cardShownAtMs: Long = 0L
+    private var userOverrodeReviewDeck: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -111,25 +119,14 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
         val stageAHiragana = repo.kanaCatalog.hiragana.filter { it.stage == "A" }
         val existingKanaCount = db.countCardsInDeck("kana")
-        if (existingKanaCount < stageAHiragana.size) {
-            val shuffledKana = AntiSerialShuffler.antiSerialShuffle(stageAHiragana)
-            val initialKana = shuffledKana.mapIndexed { idx, ch ->
-                SrsCard(
-                    id = "kana_${ch.id}",
-                    deckId = "kana",
-                    state = SrsState.NEW.id,
-                    dueAt = now,
-                    frontText = ch.glyph,
-                    readingText = ch.romaji,
-                    backText = ch.romaji,
-                    exampleJp = ch.socratic.visualCue,
-                    wordAudio = ch.glyph,
-                    noteId = "note_kana_${ch.id}",
-                    cardOrd = 0,
-                    queueOrd = idx,
-                )
-            }
-            db.insertSrsCardsIgnore(initialKana)
+        if (existingKanaCount == 0) {
+            val bidirectionalKana = KanaSessionBuilder.enrollCardsForKanaUnit(
+                practicedCharIds = stageAHiragana.map { it.id },
+                repo = repo,
+                baseQueueOrd = 0,
+                nowMs = now,
+            )
+            db.insertSrsCardsIgnore(bidirectionalKana)
         }
 
         val existingCoreCount = db.countCardsInDeck("core2k6k")
@@ -166,7 +163,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal suspend fun refreshFromDbLocked() {
-        val activeDeckId = _uiState.value.reviewState.activeDeckId
+        val prevSelectedDeckId = _uiState.value.reviewState.activeDeckId
         val prevCardId = _uiState.value.reviewState.currentCard?.id
         val preset = FsrsPreset.DEFAULT
 
@@ -184,6 +181,14 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
 
             val countRows = db.queryDeckSummaryCounts(todayKey, now, learnAheadCutoff)
             val decks = buildDeckSummariesFromRows(countRows, customDecks, settings)
+
+            // Sync Review default deck to active study track unless user manually chose a filter
+            val activeDeckId = if (userOverrodeReviewDeck && decks.any { it.id == prevSelectedDeckId }) {
+                prevSelectedDeckId
+            } else {
+                resolveDefaultReviewDeckId(settings.activeTrack, decks)
+            }
+
             val newCap = newCapForDeck(activeDeckId, settings)
             val introducedToday = db.countIntroducedToday(activeDeckId, todayKey)
             val remainingNew = (newCap - introducedToday).coerceAtLeast(0)
@@ -217,14 +222,41 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
 
             val stats = db.queryReviewStatsSql(activeDeckId, now)
             val canUndo = db.hasAnyReviewLogs()
-            val leeches = db.loadLeechKanaIds()
+            val leeches = db.loadLeechKanaIds().map { it.substringBefore("::") }.distinct()
             val kanaDue = decks.firstOrNull { it.id == "kana" }?.dueCount ?: 0
-            val deckDue = decks.filter { it.id != "all" && it.id != "kana" }.sumOf { it.dueCount }
+            val deckDue = decks.filter { it.id != "all" && it.id != "kana" && it.id != "jlpt_all" }.sumOf { it.dueCount }
             val gate = SessionBuilders.checkGateProgressStatus(repo, mastery, settings.katakanaUnlocked, settings.crossScriptUnlocked)
             val comp = repo.companions.firstOrNull { it.id == settings.activeCompanion } ?: repo.companions.first()
 
+            // Refresh lightweight JLPT spiral-review cache (weak/due cards per track level)
+            val enrolledIds = hashSetOf<String>()
+            val weakByLevel = linkedMapOf<String, List<String>>()
+            for (lvl in listOf("N5", "N4", "N3", "N2")) {
+                val deckCards = db.loadSrsCardsForDeck("jlpt_${lvl.lowercase()}")
+                if (deckCards.isEmpty()) continue
+                deckCards.forEach { c ->
+                    if (c.state != SrsState.NEW.id || c.fsrs.reps > 0) {
+                        enrolledIds.add(normalizeItemIdFromCardId(c.id))
+                    }
+                }
+                val weakIds = deckCards
+                    .filter { !it.suspended && (it.isLeech || it.fsrs.lapses > 0 || it.state != SrsState.NEW.id || it.dueAt <= now) }
+                    .sortedWith(
+                        compareByDescending<SrsCard> { it.isLeech }
+                            .thenByDescending { it.fsrs.lapses }
+                            .thenBy { it.dueAt },
+                    )
+                    .map { normalizeItemIdFromCardId(it.id) }
+                    .distinct()
+                    .take(24)
+                if (weakIds.isNotEmpty()) {
+                    weakByLevel[lvl] = weakIds
+                }
+            }
+
             DbRefreshSnapshot(
                 now = now,
+                activeDeckId = activeDeckId,
                 settings = settings,
                 companion = comp,
                 completed = completed,
@@ -251,8 +283,13 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                 gradeActionSubtitles = gradeSubtitles,
                 nextLearningReadyAtMs = nextReadyAt,
                 learningPendingCount = totalPending,
+                enrolledJlptIds = enrolledIds,
+                weakJlptByLevel = weakByLevel,
             )
         }
+
+        enrolledJlptItemIds = snapshot.enrolledJlptIds
+        weakJlptItemIdsByLevel = snapshot.weakJlptByLevel
 
         if (snapshot.currentCard?.id != prevCardId) {
             cardShownAtMs = snapshot.now
@@ -275,7 +312,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                 leechCharIds = snapshot.leeches,
                 gateStatus = snapshot.gate,
                 reviewState = ReviewUiState(
-                    activeDeckId = activeDeckId,
+                    activeDeckId = snapshot.activeDeckId,
                     decks = snapshot.decks,
                     currentCard = snapshot.currentCard,
                     nextPeekCard = snapshot.nextPeekCard,
@@ -332,6 +369,11 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTrack(track: StudyTrack, finishOnboarding: Boolean = false) {
+        cooldownRefreshJob?.cancel()
+        lastReviewedCardId = null
+        lastReviewedAtMs = null
+        forceLearnAhead = false
+        userOverrodeReviewDeck = false
         playFoleyAndHaptic(FoleySound.GLINT, HapticCue.SELECT)
         runDbMutation {
             val cur = db.loadSettings()
@@ -372,6 +414,29 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(showCapsuleSheet = show) }
     }
 
+    // --- Global Search (iOS-26 detached Search across Kanji, Grammar, Kana, Core 2k/6k) ---
+    fun searchAll(query: String): GlobalSearchResult = searchCurriculum(repo, query)
+
+    fun updateGlobalSearchQuery(query: String) {
+        val result = if (::repo.isInitialized) searchCurriculum(repo, query) else GlobalSearchResult(query = query)
+        _uiState.update { it.copy(globalSearchQuery = query, globalSearchResult = result) }
+    }
+
+    fun setShowGlobalSearch(show: Boolean) {
+        if (show) playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK)
+        _uiState.update { prev ->
+            if (show) {
+                prev.copy(showGlobalSearchSheet = true)
+            } else {
+                prev.copy(
+                    showGlobalSearchSheet = false,
+                    globalSearchQuery = "",
+                    globalSearchResult = GlobalSearchResult(),
+                )
+            }
+        }
+    }
+
     fun openGrammarDetail(g: JlptGrammarPoint?) = _uiState.update { it.copy(activeGrammarDetail = g) }
     fun openKanjiDetail(k: JlptKanji?) = _uiState.update { it.copy(activeKanjiDetail = k) }
     fun openKanaDetail(id: String?) = _uiState.update { it.copy(activeKanaDetailId = id) }
@@ -386,28 +451,55 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun isKanjiInReview(kanjiId: String): Boolean =
+        db.getSrsCard("${kanjiId}::rec") != null || db.getSrsCard("kanji_$kanjiId") != null
+
+    fun isGrammarInReview(grammarId: String): Boolean =
+        db.getSrsCard("${grammarId}::rec") != null || db.getSrsCard("grammar_$grammarId") != null
+
     fun enrollKanjiToReview(kanji: JlptKanji) {
         playFoleyAndHaptic(FoleySound.PAID, HapticCue.SELECT)
         runDbMutation {
             val deckId = "jlpt_${kanji.level.lowercase()}"
             val nextOrd = db.getMaxQueueOrd(deckId) + 1
-            val card = SrsCard(
-                id = "kanji_${kanji.id}",
+            val now = System.currentTimeMillis()
+            val ex = kanji.examples.firstOrNull()
+            val reading = JlptQuestionFactory.primaryKanjiReading(kanji)
+            val audio = ex?.audioMp3 ?: ex?.word ?: kanji.kanji
+            val noteId = "note_kanji_${kanji.id}"
+            val recCard = SrsCard(
+                id = "${kanji.id}::rec",
                 deckId = deckId,
                 state = SrsState.NEW.id,
-                dueAt = System.currentTimeMillis(),
+                dueAt = now,
                 frontText = kanji.kanji,
-                readingText = (kanji.onyomi + kanji.kunyomi).joinToString(" \u00B7 "),
+                readingText = reading,
                 backText = kanji.meaning,
-                exampleJp = kanji.examples.firstOrNull()?.word.orEmpty(),
-                exampleReading = kanji.examples.firstOrNull()?.reading.orEmpty(),
-                exampleEn = kanji.examples.firstOrNull()?.meaning.orEmpty(),
-                wordAudio = kanji.examples.firstOrNull()?.audioMp3 ?: kanji.examples.firstOrNull()?.word.orEmpty(),
-                noteId = "note_kanji_${kanji.id}",
+                exampleJp = ex?.word.orEmpty(),
+                exampleReading = ex?.reading.orEmpty(),
+                exampleEn = ex?.meaning.orEmpty(),
+                wordAudio = audio,
+                noteId = noteId,
                 cardOrd = 0,
                 queueOrd = nextOrd,
             )
-            db.insertSrsCardIgnore(card)
+            val prodCard = SrsCard(
+                id = "${kanji.id}::prod",
+                deckId = deckId,
+                state = SrsState.NEW.id,
+                dueAt = now,
+                frontText = kanji.meaning,
+                readingText = reading,
+                backText = kanji.kanji,
+                exampleJp = ex?.word.orEmpty(),
+                exampleReading = ex?.reading.orEmpty(),
+                exampleEn = ex?.meaning.orEmpty(),
+                wordAudio = audio,
+                noteId = noteId,
+                cardOrd = 1,
+                queueOrd = nextOrd + 1,
+            )
+            db.insertSrsCardsIgnore(listOf(recCard, prodCard))
         }
     }
 
@@ -416,24 +508,45 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         runDbMutation {
             val deckId = "jlpt_${g.level.lowercase()}"
             val nextOrd = db.getMaxQueueOrd(deckId) + 1
+            val now = System.currentTimeMillis()
             val ex = g.examples.firstOrNull()
-            val card = SrsCard(
-                id = "grammar_${g.id}",
+            val audio = ex?.audioMp3 ?: ex?.jp.orEmpty()
+            val noteId = "note_grammar_${g.id}"
+            val recCard = SrsCard(
+                id = "${g.id}::rec",
                 deckId = deckId,
                 state = SrsState.NEW.id,
-                dueAt = System.currentTimeMillis(),
+                dueAt = now,
                 frontText = g.pattern,
                 readingText = g.formation,
                 backText = g.meaning,
                 exampleJp = ex?.jp.orEmpty(),
                 exampleReading = ex?.kana.orEmpty(),
                 exampleEn = ex?.en.orEmpty(),
-                sentenceAudio = ex?.audioMp3 ?: ex?.jp.orEmpty(),
-                noteId = "note_grammar_${g.id}",
+                wordAudio = audio,
+                sentenceAudio = audio,
+                noteId = noteId,
                 cardOrd = 0,
                 queueOrd = nextOrd,
             )
-            db.insertSrsCardIgnore(card)
+            val prodCard = SrsCard(
+                id = "${g.id}::prod",
+                deckId = deckId,
+                state = SrsState.NEW.id,
+                dueAt = now,
+                frontText = g.meaning,
+                readingText = g.formation,
+                backText = g.pattern,
+                exampleJp = ex?.jp.orEmpty(),
+                exampleReading = ex?.kana.orEmpty(),
+                exampleEn = ex?.en.orEmpty(),
+                wordAudio = audio,
+                sentenceAudio = audio,
+                noteId = noteId,
+                cardOrd = 1,
+                queueOrd = nextOrd + 1,
+            )
+            db.insertSrsCardsIgnore(listOf(recCard, prodCard))
         }
     }
 
@@ -444,6 +557,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         lastReviewedAtMs = null
         forceLearnAhead = false
         undoToastLabel = null
+        userOverrodeReviewDeck = true
         playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK)
         _uiState.update {
             it.copy(
@@ -482,6 +596,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
             val log = Fsrs5Engine.createReviewLog(card, grade, responseMs, now, dayKey)
             val updated = Fsrs5Engine.scheduleCard(card, grade, now, todayDayKey = dayKey)
             undoToastLabel = formatGradedUndoToast(grade, updated.dueAt, now)
+            // Atomically saves grade AND executes Anki Sibling Burying for shared noteId
             db.recordReviewGradeAndBurySiblings(log, updated, dayKey)
             if (db.countMatureCards() >= 100) db.unlockBadge("mature_100", now)
         }
@@ -575,6 +690,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                         lastReviewedAtMs = null
                         forceLearnAhead = false
                         undoToastLabel = null
+                        userOverrodeReviewDeck = false
                         refreshFromDbLocked()
                         _uiState.update { it.copy(importStatusMessage = "Backup restored cleanly.", importErrorKind = null) }
                     }
@@ -628,6 +744,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         lastReviewedAtMs = null
         forceLearnAhead = false
         undoToastLabel = null
+        userOverrodeReviewDeck = false
         playFoleyAndHaptic(FoleySound.CLACK, HapticCue.HANKO)
         _uiState.update { it.copy(showSettingsSheet = false, activeLesson = null, lastDiagnostic = null) }
         runDbMutation {
@@ -639,7 +756,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     // --- Computed UI Projections ---
     fun buildTodayUnitUi(): HomeTodayUnitUi {
         val state = _uiState.value
-        val track = StudyTrack.entries.firstOrNull { it.code == state.settings.activeTrack } ?: StudyTrack.KANA
+        val track = StudyTrack.fromCode(state.settings.activeTrack)
         if (track == StudyTrack.KANA) {
             val units = repo.kanaCatalog.pathUnits
             val next = units.firstOrNull { it.id !in state.completedUnitIds } ?: units.first()
@@ -673,7 +790,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun buildPathChapters(): Triple<List<PathChapterUi>, Int, Int> {
         val state = _uiState.value
-        val track = StudyTrack.entries.firstOrNull { it.code == state.settings.activeTrack } ?: StudyTrack.KANA
+        val track = StudyTrack.fromCode(state.settings.activeTrack)
         return if (track == StudyTrack.KANA) {
             val ch = buildKanaPathChapters(repo.kanaCatalog, state.completedUnitIds, state.gateStatus, repo.companions)
             val done = repo.kanaCatalog.pathUnits.count { it.id in state.completedUnitIds }
@@ -707,6 +824,14 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     fun startKatakanaGate(allowSkip: Boolean = false) = lessonOps.startKatakanaGate(allowSkip)
     fun closeLesson() = lessonOps.closeLesson()
     fun selectLessonOption(opt: LessonOption) = lessonOps.selectOption(opt)
+    fun acknowledgeStudyIntro() = lessonOps.acknowledgeStudyIntro()
+    fun markLessonHintUsed() = lessonOps.markHintUsed()
+    fun completePairMatch(mistakes: Int = 0) = lessonOps.completePairMatch(mistakes)
+    fun tapSentenceTile(tile: String) = lessonOps.tapSentenceTile(tile)
+    fun removeSentenceTile(index: Int) = lessonOps.removeSentenceTile(index)
+    fun clearSentenceTiles() = lessonOps.clearSentenceTiles()
+    fun submitSentenceBuild() = lessonOps.submitSentenceBuild()
+    fun completeStrokeTrace(passed: Boolean = true) = lessonOps.completeStrokeTrace(passed)
     fun updateTypedInput(txt: String) = lessonOps.updateTypedInput(txt)
     fun submitTypedInput() = lessonOps.submitTypedInput()
     fun handleSpeedSwipe(knewIt: Boolean) = lessonOps.handleSpeedSwipe(knewIt)
@@ -745,6 +870,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class DbRefreshSnapshot(
         val now: Long,
+        val activeDeckId: String,
         val settings: UserSettings,
         val companion: app.kana.learn.model.CompanionProfile,
         val completed: Set<String>,
@@ -771,9 +897,14 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         val gradeActionSubtitles: Map<SrsGrade, String>,
         val nextLearningReadyAtMs: Long?,
         val learningPendingCount: Int,
+        val enrolledJlptIds: Set<String>,
+        val weakJlptByLevel: Map<String, List<String>>,
     )
 
     companion object {
+        internal fun normalizeItemIdFromCardId(cardId: String): String =
+            cardId.substringBefore("::").removePrefix("kanji_").removePrefix("grammar_").removePrefix("kana_")
+
         internal fun formatGradedUndoToast(grade: SrsGrade, dueAtMs: Long, nowMs: Long): String =
             "Graded ${grade.label} (${Fsrs5Engine.formatIntervalDuration(dueAtMs - nowMs)})"
 
@@ -781,6 +912,147 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
             "kana" -> settings.newKanaPerDay
             "all" -> settings.newKanaPerDay + settings.newDeckCardsPerDay
             else -> settings.newDeckCardsPerDay
+        }
+
+        /**
+         * Resolves the default Review deck synced to the user's active StudyTrack
+         * (`kana` -> `"kana"`, `N5` -> `"jlpt_n5"`, etc.), falling back gracefully to
+         * `"core2k6k"` or `"all"` ONLY if the track's dedicated deck has 0 cards.
+         */
+        fun resolveDefaultReviewDeckId(
+            activeTrack: String,
+            decks: List<DeckSummary>,
+        ): String {
+            val preferred = StudyTrack.fromCode(activeTrack).defaultReviewDeckId
+            if (decks.any { it.id == preferred && it.totalCount > 0 }) {
+                return preferred
+            }
+            if (decks.any { it.id == "core2k6k" && it.totalCount > 0 }) {
+                return "core2k6k"
+            }
+            return "all"
+        }
+
+        /**
+         * Live categorized global search across Kanji (493), Grammar (124), Kana (208),
+         * and Curated + Core 2k/6k Vocab (top hits ranked by exact/prefix match).
+         */
+        fun searchCurriculum(
+            repo: CurriculumRepository,
+            query: String,
+            maxVocabHits: Int = 25,
+        ): GlobalSearchResult {
+            val trimmed = query.trim()
+            if (trimmed.isEmpty()) return GlobalSearchResult(query = "")
+            val q = trimmed.lowercase()
+
+            val kanaMatches = repo.allKana
+                .filter { ch ->
+                    ch.glyph.contains(trimmed) ||
+                        ch.romaji.lowercase().contains(q) ||
+                        ch.acceptedRomaji.any { it.lowercase().contains(q) } ||
+                        ch.socratic.featureTag.lowercase().contains(q)
+                }
+                .sortedWith(
+                    compareByDescending<app.kana.learn.model.KanaChar> { it.glyph == trimmed || it.romaji.equals(q, ignoreCase = true) }
+                        .thenBy { it.romaji.length }
+                        .thenBy { it.gojuonIndex },
+                )
+                .take(24)
+
+            val kanjiMatches = repo.jlptBundle.kanji
+                .filter { k ->
+                    k.kanji.contains(trimmed) ||
+                        k.meaning.lowercase().contains(q) ||
+                        k.onyomi.any { it.contains(trimmed) } ||
+                        k.kunyomi.any { it.contains(trimmed) } ||
+                        k.radicalHint.lowercase().contains(q) ||
+                        k.level.equals(q, ignoreCase = true) ||
+                        k.examples.any { it.word.contains(trimmed) || it.reading.contains(trimmed) || it.meaning.lowercase().contains(q) }
+                }
+                .sortedWith(
+                    compareByDescending<JlptKanji> { it.kanji == trimmed || it.meaning.lowercase() == q }
+                        .thenByDescending { it.meaning.lowercase().startsWith(q) }
+                        .thenBy { it.strokes },
+                )
+                .take(30)
+
+            val grammarMatches = repo.jlptBundle.grammar
+                .filter { g ->
+                    g.pattern.lowercase().contains(q) ||
+                        g.meaning.lowercase().contains(q) ||
+                        g.formation.lowercase().contains(q) ||
+                        g.nuanceNote.lowercase().contains(q) ||
+                        g.level.equals(q, ignoreCase = true)
+                }
+                .sortedWith(
+                    compareByDescending<JlptGrammarPoint> { g -> g.pattern.contains(trimmed) || g.meaning.lowercase().startsWith(q) }
+                        .thenBy { it.level },
+                )
+                .take(24)
+
+            val vocabHits = mutableListOf<JlptVocabWord>()
+            val seenWords = hashSetOf<String>()
+
+            // 1. Curated JLPT vocabulary first
+            val curatedHits = repo.jlptBundle.vocab
+                .filter { v ->
+                    v.word.contains(trimmed) ||
+                        v.reading.contains(trimmed) ||
+                        v.romaji.lowercase().contains(q) ||
+                        v.meaning.lowercase().contains(q) ||
+                        v.topic.lowercase().contains(q)
+                }
+                .sortedWith(
+                    compareByDescending<JlptVocabWord> { it.word == trimmed || it.reading == trimmed || it.meaning.lowercase() == q }
+                        .thenByDescending { it.word.startsWith(trimmed) || it.meaning.lowercase().startsWith(q) },
+                )
+            for (v in curatedHits) {
+                if (vocabHits.size >= maxVocabHits) break
+                if (seenWords.add(v.word)) vocabHits.add(v)
+            }
+
+            // 2. Core 2k/6k vocabulary top hits
+            if (vocabHits.size < maxVocabHits) {
+                val exactCore = mutableListOf<JlptVocabWord>()
+                val prefixCore = mutableListOf<JlptVocabWord>()
+                val partialCore = mutableListOf<JlptVocabWord>()
+
+                for (c in repo.coreCards) {
+                    val enLow = c.en.lowercase()
+                    val matched = c.k.contains(trimmed) || c.ka.contains(trimmed) || enLow.contains(q)
+                    if (!matched) continue
+                    val lvl = levelForCoreRank(c.v)
+                    val converted = repo.coreCardToJlptVocab(c, lvl)
+                    when {
+                        c.k == trimmed || c.ka == trimmed || enLow == q -> exactCore.add(converted)
+                        c.k.startsWith(trimmed) || c.ka.startsWith(trimmed) || enLow.startsWith(q) -> prefixCore.add(converted)
+                        else -> if (partialCore.size < maxVocabHits * 2) partialCore.add(converted)
+                    }
+                }
+                for (bucket in listOf(exactCore, prefixCore, partialCore)) {
+                    for (v in bucket) {
+                        if (vocabHits.size >= maxVocabHits) break
+                        if (seenWords.add(v.word)) vocabHits.add(v)
+                    }
+                    if (vocabHits.size >= maxVocabHits) break
+                }
+            }
+
+            return GlobalSearchResult(
+                query = trimmed,
+                kanji = kanjiMatches,
+                grammar = grammarMatches,
+                kana = kanaMatches,
+                vocab = vocabHits,
+            )
+        }
+
+        private fun levelForCoreRank(rank: Int): String = when {
+            rank <= 800 -> "N5"
+            rank <= 1800 -> "N4"
+            rank <= 3600 -> "N3"
+            else -> "N2"
         }
 
         internal fun buildDeckSummariesFromRows(
@@ -816,6 +1088,16 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
             val out = mutableListOf<DeckSummary>()
             out += summarizeRows("all", "All decks", rows)
             out += summarizeRows("kana", "Kana", listOfNotNull(byDeck["kana"]))
+            listOf(
+                "jlpt_n5" to "JLPT N5",
+                "jlpt_n4" to "JLPT N4",
+                "jlpt_n3" to "JLPT N3",
+                "jlpt_n2" to "JLPT N2",
+            ).forEach { (deckId, label) ->
+                byDeck[deckId]?.let { row ->
+                    out += summarizeRows(deckId, label, listOf(row))
+                }
+            }
             val jlptRows = rows.filter { it.deckId.startsWith("jlpt_") }
             if (jlptRows.isNotEmpty()) {
                 out += summarizeRows("jlpt_all", "JLPT Enrolled", jlptRows)

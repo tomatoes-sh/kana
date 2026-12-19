@@ -34,7 +34,6 @@ import app.kana.learn.ui.components.DarumaEyeCanvas
 import app.kana.learn.ui.components.InsetGroupedRow
 import app.kana.learn.ui.components.InsetGroupedSection
 import app.kana.learn.ui.components.KanaAssetImage
-import app.kana.learn.ui.components.LookalikeStrokeCanvas
 import app.kana.learn.ui.components.StudyPlate
 import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.components.staggeredSpringReveal
@@ -53,77 +52,22 @@ internal val ONBOARDING_FEATURES = listOf(
     OnboardingFeatureSpec(
         drawableName = KanaAssets.FEAT_LOOKALIKE_MIRROR,
         title = "Spot twins side by side",
-        body = "Train ぬ vs め and シ vs ツ together before mix-ups turn into habits.",
+        body = "Train ぬ vs め and シ vs ツ with hand-drawn stroke hooks before mix-ups stick.",
         fallbackLabel = "Twins",
     ),
     OnboardingFeatureSpec(
         drawableName = KanaAssets.FEAT_DECK_BOX,
-        title = "Shuffled recall, never chart order",
-        body = "Every drill scrambles glyphs so you read shapes anywhere on sight.",
+        title = "Learn first, recall fast",
+        body = "Study cards teach each glyph or word first, then test active recall in shuffled order.",
         fallbackLabel = "Shuffle",
     ),
     OnboardingFeatureSpec(
         drawableName = KanaAssets.FEAT_AUDIO_BELL,
         title = "Studio audio and FSRS-5 review",
-        body = "Hear natural Japanese at full or 0.75x speed as reviews space out.",
+        body = "Hear natural Japanese at 1.0x or 0.75x speed as bidirectional reviews space out.",
         fallbackLabel = "Audio",
     ),
 )
-
-@Composable
-internal fun OnboardingLookalikeShowcaseCard(
-    modifier: Modifier = Modifier,
-) {
-    val palette = KanaThemeTokens.palette
-    StudyPlate(
-        modifier = modifier
-            .fillMaxWidth()
-            .staggeredSpringReveal(index = 0, key = "onboard_lookalike"),
-        elevated = false,
-        borderColor = Color.Transparent,
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AdaptiveAccessibilityRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalSpacing = 10.dp,
-                verticalSpacing = 6.dp,
-                leadingContent = {
-                    Text(
-                        text = "Live stroke anatomy",
-                        color = palette.inkPrimary,
-                        style = KanaType.headline,
-                    )
-                },
-                trailingContent = {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.vermilionSoft)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = "ぬ vs め",
-                            color = palette.vermilion,
-                            style = KanaType.footnote,
-                        )
-                    }
-                },
-            )
-
-            LookalikeStrokeCanvas(
-                leftGlyph = "ぬ",
-                rightGlyph = "め",
-                accentLeft = palette.vermilion,
-                accentRight = palette.ankiNewBlue,
-                highlightCue = "ぬ ties a closed loop at the bottom. め sweeps open.",
-                playAnimation = true,
-                height = 148.dp,
-            )
-        }
-    }
-}
 
 @Composable
 internal fun OnboardingFeatureRow(
@@ -135,7 +79,7 @@ internal fun OnboardingFeatureRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .staggeredSpringReveal(index = index + 1, key = "onboard_feat_${spec.title}")
+            .staggeredSpringReveal(index = index, key = "onboard_feat_${spec.title}")
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -186,27 +130,27 @@ internal fun OnboardingDarumaVowCard(
     StudyPlate(
         modifier = modifier
             .fillMaxWidth()
-            .staggeredSpringReveal(index = 4, key = "onboard_daruma_vow"),
+            .staggeredSpringReveal(index = 3, key = "onboard_daruma_vow"),
         elevated = false,
         borderColor = Color.Transparent,
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp),
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(14.dp),
     ) {
         AdaptiveAccessibilityRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalSpacing = 14.dp,
-            verticalSpacing = 10.dp,
+            horizontalSpacing = 12.dp,
+            verticalSpacing = 8.dp,
             leadingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "Left eye painted for $vowTrackTitle",
                         color = palette.inkPrimary,
                         style = KanaType.headline,
                     )
                     Text(
-                        text = "Start a track to brush the left sumi eye. Finish every unit to paint the right eye in gold.",
+                        text = "Start a track to brush the left sumi eye. Finish every unit to seal the right eye.",
                         color = palette.inkSecondary,
-                        style = KanaType.subhead,
+                        style = KanaType.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
                     )
                 }
             },
@@ -215,7 +159,7 @@ internal fun OnboardingDarumaVowCard(
                     DarumaEyeCanvas(
                         eyesPainted = 1,
                         trackLabel = if (selectedTrack == StudyTrack.KANA) "Kana" else selectedTrack.code,
-                        size = 74.dp,
+                        size = 58.dp,
                         animateLatestEye = true,
                     )
                 }
@@ -236,9 +180,9 @@ internal fun OnboardingTrackSelectorGroup(
     val tracks = StudyTrack.entries
 
     InsetGroupedSection(
-        modifier = modifier.staggeredSpringReveal(index = 5, key = "onboard_tracks"),
+        modifier = modifier.staggeredSpringReveal(index = 4, key = "onboard_tracks"),
         header = "Choose starting track",
-        footer = "You can switch between Kana and JLPT tracks anytime without losing progress.",
+        footer = "Switch between Kana and JLPT N5 to N2 anytime without losing progress.",
         cornerRadius = 20.dp,
     ) {
         tracks.forEachIndexed { idx, track ->
@@ -279,9 +223,7 @@ internal fun OnboardingTrackSelectorGroup(
                         modifier = Modifier.size(36.dp),
                     )
                 },
-                trailing = {
-                    SelectionCheckCircle(selected = selected)
-                },
+                trailing = { SelectionCheckCircle(selected = selected) },
                 onClick = { onSelectTrack(track) },
             )
         }

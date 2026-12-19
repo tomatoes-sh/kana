@@ -2,19 +2,17 @@ package app.kana.learn.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,21 +24,115 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.kana.learn.model.CompanionId
 import app.kana.learn.model.KanaAssets
-import app.kana.learn.ui.components.AdaptiveAccessibilityRow
-import app.kana.learn.ui.components.InsetGroupedIconBadge
-import app.kana.learn.ui.components.InsetGroupedRow
-import app.kana.learn.ui.components.InsetGroupedSection
-import app.kana.learn.ui.components.KanaAssetImage
-import app.kana.learn.ui.components.MochiInkLoader
-import app.kana.learn.ui.components.WakeBars
-import app.kana.learn.ui.components.WarmShimmerPlate
-import app.kana.learn.ui.components.concentricRadius
+import app.kana.learn.ui.art.AnimalMood
+import app.kana.learn.ui.art.MarkerAnimal
+import app.kana.learn.ui.art.MarkerAnimalRig
+import app.kana.learn.ui.components.*
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.motion.iosPressScale
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.tabular
+
+private data class MarkerCompanionOption(
+    val id: String,
+    val name: String,
+    val trait: String,
+    val animal: MarkerAnimal,
+    val assetKey: String,
+    val legacyId: CompanionId?,
+)
+
+private val MARKER_COMPANIONS = listOf(
+    MarkerCompanionOption("shiba", "Shiba", "Loyal", MarkerAnimal.SHIBA, KanaAssets.ANIMAL_SHIBA, CompanionId.SHIBA),
+    MarkerCompanionOption("kurama", "Kurama", "Clever", MarkerAnimal.KURAMA, KanaAssets.ANIMAL_KURAMA, null),
+    MarkerCompanionOption("tanuki", "Tanuki", "Curious", MarkerAnimal.TANUKI, KanaAssets.ANIMAL_TANUKI, CompanionId.TANUKI),
+    MarkerCompanionOption("maneki", "Maneki", "Lucky", MarkerAnimal.MANEKI, KanaAssets.ANIMAL_MANEKI, CompanionId.CAT),
+    MarkerCompanionOption("tsuru", "Tsuru", "Calm", MarkerAnimal.TSURU, KanaAssets.ANIMAL_TSURU, null),
+)
+
+private fun resolveSelectedCompanionId(activeCompanion: String, avatarId: String): String {
+    val norm = activeCompanion.lowercase()
+    val canonicalAvatar = KanaAssets.canonicalArtKey(avatarId)
+    return when {
+        norm in setOf("kurama", "fox", "kitsune") || canonicalAvatar == KanaAssets.ANIMAL_KURAMA -> "kurama"
+        norm in setOf("tanuki", "poko") || canonicalAvatar == KanaAssets.ANIMAL_TANUKI -> "tanuki"
+        norm in setOf("maneki", "cat", "mikan") || canonicalAvatar == KanaAssets.ANIMAL_MANEKI -> "maneki"
+        norm in setOf("tsuru", "crane") || canonicalAvatar == KanaAssets.ANIMAL_TSURU -> "tsuru"
+        else -> "shiba"
+    }
+}
+
+@Composable
+internal fun StudyCompanionPickerSection(
+    activeCompanion: String,
+    avatarId: String,
+    onPickCompanion: (id: String, assetKey: String, legacy: CompanionId?) -> Unit,
+) {
+    val palette = KanaThemeTokens.palette
+    val resolvedInitial = remember(activeCompanion, avatarId) { resolveSelectedCompanionId(activeCompanion, avatarId) }
+    var selectedId by remember(resolvedInitial) { mutableStateOf(resolvedInitial) }
+    val innerRadius = concentricRadius(18.dp, 6.dp)
+
+    InsetGroupedSection(
+        header = "Study Companion",
+        footer = "Your chosen marker animal cheers beside your lessons, study desk, and empty queues.",
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(MARKER_COMPANIONS, key = { it.id }) { spec ->
+                val selected = spec.id == selectedId
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+
+                Column(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .iosPressScale(pressed = pressed)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(if (selected) palette.vermilionSoft else palette.canvasAlt)
+                        .clickable(interactionSource = interaction, indication = null, role = Role.Tab) {
+                            selectedId = spec.id
+                            onPickCompanion(spec.id, spec.assetKey, spec.legacyId)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MarkerAnimalRig(
+                        animal = spec.animal,
+                        mood = if (selected) AnimalMood.CHEERING else AnimalMood.IDLE,
+                        size = 58.dp,
+                        contentDescription = "${spec.name} study companion",
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = spec.name,
+                            color = if (selected) palette.vermilion else palette.inkPrimary,
+                            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                        )
+                        if (selected) {
+                            Icon(KanaIcons.Check, contentDescription = "Selected", tint = palette.vermilion, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                    Text(
+                        text = spec.trait,
+                        color = if (selected) palette.vermilion.copy(alpha = 0.85f) else palette.inkSecondary,
+                        style = KanaType.caption2,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun DailyPaceWakeBarsSection(
@@ -57,39 +149,9 @@ internal fun DailyPaceWakeBarsSection(
         header = "Daily Pace",
         footer = "Caps only new cards introduced each day. Due reviews always stay available.",
     ) {
-        PaceStepperAndWakeRow(
-            label = "Daily goal",
-            valueText = "$dailyGoalSessions units/day",
-            range = 1..5,
-            step = 1,
-            value = dailyGoalSessions.coerceIn(1, 5),
-            accent = palette.vermilion,
-            showDivider = true,
-            onChange = onChangeDailyGoal,
-            onTickHaptic = onTickHaptic,
-        )
-        PaceStepperAndWakeRow(
-            label = "New kana per day",
-            valueText = "$newKanaPerDay kana",
-            range = 2..15,
-            step = 1,
-            value = newKanaPerDay.coerceIn(2, 15),
-            accent = palette.ankiReviewGreen,
-            showDivider = true,
-            onChange = onChangeNewKanaPerDay,
-            onTickHaptic = onTickHaptic,
-        )
-        PaceStepperAndWakeRow(
-            label = "New deck cards per day",
-            valueText = "$newDeckCardsPerDay cards",
-            range = 5..50,
-            step = 5,
-            value = newDeckCardsPerDay.coerceIn(5, 50),
-            accent = palette.ankiNewBlue,
-            showDivider = false,
-            onChange = onChangeNewDeckCardsPerDay,
-            onTickHaptic = onTickHaptic,
-        )
+        PaceStepperAndWakeRow("Daily goal", "$dailyGoalSessions units/day", 1..5, 1, dailyGoalSessions.coerceIn(1, 5), palette.vermilion, true, onChangeDailyGoal, onTickHaptic)
+        PaceStepperAndWakeRow("New kana per day", "$newKanaPerDay kana", 2..15, 1, newKanaPerDay.coerceIn(2, 15), palette.ankiReviewGreen, true, onChangeNewKanaPerDay, onTickHaptic)
+        PaceStepperAndWakeRow("New deck cards per day", "$newDeckCardsPerDay cards", 5..50, 5, newDeckCardsPerDay.coerceIn(5, 50), palette.ankiNewBlue, false, onChangeNewDeckCardsPerDay, onTickHaptic)
     }
 }
 
@@ -106,63 +168,30 @@ private fun PaceStepperAndWakeRow(
     onTickHaptic: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val canDec = value > range.first
-    val canInc = value < range.last
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AdaptiveAccessibilityRow(
                 horizontalSpacing = 12.dp,
                 verticalSpacing = 8.dp,
                 leadingContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = label,
-                            color = palette.inkPrimary,
-                            style = KanaType.body,
-                        )
-                        Text(
-                            text = valueText,
-                            color = accent,
-                            style = KanaType.subhead.copy(
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                            ).tabular(),
-                        )
+                        Text(label, color = palette.inkPrimary, style = KanaType.body)
+                        Text(valueText, color = accent, style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold).tabular())
                     }
                 },
                 trailingContent = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StepperButton(
-                            symbol = "-",
-                            description = "Decrease $label",
-                            enabled = canDec,
-                            onClick = {
-                                onTickHaptic()
-                                onChange((value - step).coerceIn(range.first, range.last))
-                            },
-                        )
-                        StepperButton(
-                            symbol = "+",
-                            description = "Increase $label",
-                            enabled = canInc,
-                            onClick = {
-                                onTickHaptic()
-                                onChange((value + step).coerceIn(range.first, range.last))
-                            },
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StepperButton("-", "Decrease $label", value > range.first) {
+                            onTickHaptic()
+                            onChange((value - step).coerceIn(range.first, range.last))
+                        }
+                        StepperButton("+", "Increase $label", value < range.last) {
+                            onTickHaptic()
+                            onChange((value + step).coerceIn(range.first, range.last))
+                        }
                     }
                 },
             )
-
             WakeBars(
                 progress = (value - range.first).toFloat() / (range.last - range.first).coerceAtLeast(1),
                 bars = 24,
@@ -174,39 +203,26 @@ private fun PaceStepperAndWakeRow(
                 onTickHaptic = onTickHaptic,
             )
         }
-
-        if (showDivider) {
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 16.dp),
-                thickness = 0.5.dp,
-                color = palette.divider,
-            )
-        }
+        if (showDivider) HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = palette.divider)
     }
 }
 
 @Composable
-private fun StepperButton(
-    symbol: String,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
+private fun StepperButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val palette = KanaThemeTokens.palette
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .size(48.dp)
+            .iosPressScale(pressed = pressed && enabled)
             .clip(CircleShape)
             .background(palette.canvasAlt)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = symbol,
-            color = if (enabled) palette.inkPrimary else palette.inkMuted.copy(alpha = 0.4f),
-            style = KanaType.title3,
-        )
+        Text(symbol, color = if (enabled) palette.inkPrimary else palette.inkMuted.copy(alpha = 0.4f), style = KanaType.title3)
     }
 }
 
@@ -222,6 +238,7 @@ internal fun BackupAndApkgSection(
 ) {
     val palette = KanaThemeTokens.palette
     val innerRadius = concentricRadius(18.dp, 6.dp)
+    val hasFooterBlock = importInProgress || !importErrorKind.isNullOrBlank() || !importStatusMessage.isNullOrBlank()
 
     InsetGroupedSection(
         header = "Decks & Backup",
@@ -230,132 +247,63 @@ internal fun BackupAndApkgSection(
         InsetGroupedRow(
             title = if (importInProgress) "Importing .apkg deck..." else "Import .apkg deck",
             subtitle = "Add any Anki deck with media and furigana",
-            leading = {
-                InsetGroupedIconBadge(
-                    icon = KanaIcons.Review,
-                    containerColor = palette.ankiNewBlue,
-                )
-            },
+            leading = { InsetGroupedIconBadge(KanaIcons.Review, palette.ankiNewBlue) },
             showChevron = !importInProgress,
             enabled = !importInProgress,
             showDivider = true,
             onClick = onImportApkgDeck,
         )
-
         InsetGroupedRow(
             title = "Export JSON backup",
             subtitle = "Save cards, FSRS history, and personal notes",
-            leading = {
-                InsetGroupedIconBadge(
-                    icon = KanaIcons.Share,
-                    containerColor = palette.ankiReviewGreen,
-                )
-            },
+            leading = { InsetGroupedIconBadge(KanaIcons.Share, palette.ankiReviewGreen) },
             showChevron = true,
             showDivider = true,
             onClick = onExportJsonBackup,
         )
-
         InsetGroupedRow(
             title = "Import JSON backup",
             subtitle = "Restore progress from a local JSON file",
-            leading = {
-                InsetGroupedIconBadge(
-                    icon = KanaIcons.Path,
-                    containerColor = palette.amber,
-                )
-            },
+            leading = { InsetGroupedIconBadge(KanaIcons.Path, palette.amber) },
             showChevron = true,
             showDivider = true,
             onClick = onImportJsonBackup,
         )
-
         InsetGroupedRow(
             title = "Run 2-min kana check",
             subtitle = "Re-measure speed and mix-up clusters",
-            leading = {
-                InsetGroupedIconBadge(
-                    icon = KanaIcons.Flame,
-                    containerColor = palette.vermilion,
-                )
-            },
+            leading = { InsetGroupedIconBadge(KanaIcons.Flame, palette.vermilion) },
             showChevron = true,
-            showDivider = importInProgress || !importErrorKind.isNullOrBlank() || !importStatusMessage.isNullOrBlank(),
+            showDivider = hasFooterBlock,
             onClick = onRunDiagnostic,
         )
 
         if (importInProgress) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MochiInkLoader(label = "Extracting cards & audio...")
                 WarmShimmerPlate(height = 64.dp, cornerRadius = innerRadius)
             }
         }
-
         if (!importErrorKind.isNullOrBlank()) {
             val (drawable, title, body) = when (importErrorKind) {
-                "storage_full" -> Triple(
-                    KanaAssets.ERR_STORAGE,
-                    "Storage full",
-                    "Free up a little space on this device before importing media-heavy decks.",
-                )
-                "empty_deck" -> Triple(
-                    KanaAssets.ERR_EMPTY_DECK,
-                    "Deck has no cards",
-                    "No readable notes were found inside this .apkg archive.",
-                )
-                else -> Triple(
-                    KanaAssets.ERR_APKG,
-                    "Could not read .apkg file",
-                    "Check that the archive is a valid Anki .apkg export and try again.",
-                )
+                "storage_full" -> Triple(KanaAssets.ERR_STORAGE, "Storage full", "Free up a little space before importing media-heavy decks.")
+                "empty_deck" -> Triple(KanaAssets.ERR_EMPTY_DECK, "Deck has no cards", "No readable notes were found inside this .apkg archive.")
+                else -> Triple(KanaAssets.ERR_APKG, "Could not read .apkg file", "Check that the archive is a valid Anki .apkg export and try again.")
             }
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-                    .clip(RoundedCornerShape(innerRadius))
-                    .background(palette.ankiLearnRedSoft)
-                    .padding(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(innerRadius)).background(palette.ankiLearnRedSoft).padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                KanaAssetImage(
-                    drawableName = drawable,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    cornerRadius = concentricRadius(innerRadius, 4.dp),
-                    fallbackLabel = title,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(124.dp),
-                )
-                Text(
-                    text = title,
-                    color = palette.ankiLearnRed,
-                    style = KanaType.headline,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = body,
-                    color = palette.inkSecondary,
-                    style = KanaType.subhead,
-                    textAlign = TextAlign.Center,
-                )
+                KanaAssetImage(drawable, title, Modifier.fillMaxWidth().height(120.dp), ContentScale.Crop, concentricRadius(innerRadius, 4.dp), fallbackLabel = title)
+                Text(title, color = palette.ankiLearnRed, style = KanaType.headline, textAlign = TextAlign.Center)
+                Text(body, color = palette.inkSecondary, style = KanaType.subhead, textAlign = TextAlign.Center)
             }
         } else if (!importStatusMessage.isNullOrBlank()) {
             Text(
                 text = importStatusMessage,
                 color = palette.ankiReviewGreen,
-                style = KanaType.subhead.copy(
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                ),
+                style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }

@@ -2,12 +2,18 @@ package app.kana.learn.model
 
 import kotlinx.serialization.Serializable
 
-enum class StudyTrack(val code: String, val label: String) {
-    KANA("kana", "Kana"),
-    N5("N5", "JLPT N5"),
-    N4("N4", "JLPT N4"),
-    N3("N3", "JLPT N3"),
-    N2("N2", "JLPT N2"),
+enum class StudyTrack(val code: String, val label: String, val defaultReviewDeckId: String) {
+    KANA("kana", "Kana", "kana"),
+    N5("N5", "JLPT N5", "jlpt_n5"),
+    N4("N4", "JLPT N4", "jlpt_n4"),
+    N3("N3", "JLPT N3", "jlpt_n3"),
+    N2("N2", "JLPT N2", "jlpt_n2"),
+    ;
+
+    companion object {
+        fun fromCode(code: String?): StudyTrack =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: KANA
+    }
 }
 
 enum class ScriptType(val id: String) {

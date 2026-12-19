@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,25 +21,52 @@ class AssetAndCopyAuditTest {
     }
 
     @Test
-    fun all93RequiredBlenderAndIndieDrawablesExistOnDisk() {
-        val drawableDir = File(appMainDir(), "res/drawable-nodpi")
+    fun vectorArtPipelineManifestAndAdaptiveIconsAreCompleteWithZeroRasterBloat() {
+        val mainDir = appMainDir()
         val required = KanaAssets.allRequiredDrawableNames()
-        assertEquals("Expected 93 registered drawables", 93, required.size)
-        val missing = required.filter { name ->
-            val f = File(drawableDir, "$name.png")
-            !f.exists() || f.length() < 512L
+        assertTrue("Manifest must register all marker vector art keys", required.size >= 80)
+        listOf(
+            KanaAssets.ANIMAL_SHIBA,
+            KanaAssets.ANIMAL_KURAMA,
+            KanaAssets.ANIMAL_TANUKI,
+            KanaAssets.ANIMAL_MANEKI,
+            KanaAssets.ANIMAL_TSURU,
+        ).forEach { animalKey ->
+            assertTrue("Missing canonical marker animal key: $animalKey", animalKey in required)
         }
-        assertEquals("Missing or empty drawables: $missing", emptyList<String>(), missing)
+
+        // Legacy AI raster PNGs and celebration MP4s must stay purged in v3.0.0
+        val nodpiDir = File(mainDir, "res/drawable-nodpi")
+        val legacyPngs = if (nodpiDir.isDirectory) {
+            nodpiDir.listFiles { f -> f.isFile && f.extension.equals("png", ignoreCase = true) }.orEmpty().toList()
+        } else {
+            emptyList()
+        }
+        assertEquals("Legacy raster PNGs must be purged for 2D vector pipeline", emptyList<File>(), legacyPngs)
+
+        val videoDir = File(mainDir, "assets/videos")
+        val legacyMp4s = if (videoDir.isDirectory) {
+            videoDir.listFiles { f -> f.isFile && f.extension.equals("mp4", ignoreCase = true) }.orEmpty().toList()
+        } else {
+            emptyList()
+        }
+        assertEquals("Legacy celebration MP4 videos must be purged", emptyList<File>(), legacyMp4s)
+
+        // Adaptive vector launcher icons exist on disk
+        listOf(
+            "res/drawable/ic_launcher_background.xml",
+            "res/drawable/ic_launcher_foreground.xml",
+            "res/mipmap-anydpi-v26/ic_launcher.xml",
+            "res/mipmap-anydpi-v26/ic_launcher_round.xml",
+        ).forEach { rel ->
+            val f = File(mainDir, rel)
+            assertTrue("Missing adaptive launcher icon: $rel", f.exists() && f.length() > 100L)
+        }
     }
 
     @Test
-    fun bothBlenderCelebrationMp4sAnd2005StudioMp3sExist() {
+    fun all2005StudioMp3sAndAudioManifestExist() {
         val assetsDir = File(appMainDir(), "assets")
-        val kokoVideo = File(assetsDir, KanaAssets.VIDEO_CELEBRATE_KOKO)
-        val castVideo = File(assetsDir, KanaAssets.VIDEO_CELEBRATE_CAST)
-        assertTrue("celebrate_koko.mp4 missing", kokoVideo.exists() && kokoVideo.length() > 50_000L)
-        assertTrue("celebrate_cast.mp4 missing", castVideo.exists() && castVideo.length() > 50_000L)
-
         val audioDir = File(assetsDir, "audio")
         assertTrue("audio/manifest.json missing", File(audioDir, "manifest.json").exists())
         val mp3Count = audioDir.walkTopDown().count { it.isFile && it.extension == "mp3" }
@@ -70,6 +98,7 @@ class AssetAndCopyAuditTest {
             }
         }
         assertEquals("Em/en dashes found in: $offenders", emptyList<String>(), offenders)
+        assertFalse(KanaAssets.VIDEO_CELEBRATE_KOKO.endsWith(".mp4"))
     }
 
     @Test

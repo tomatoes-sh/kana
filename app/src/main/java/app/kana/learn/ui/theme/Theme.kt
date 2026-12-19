@@ -42,56 +42,64 @@ data class KanaPalette(
     val glassHighlight: Color,
     val wakeUnlit: Color,
     val divider: Color,
-    val elevatedL3: Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE3DDD2),
-    val ankiNewBlue: Color = if (isDark) Color(0xFF3E9BFF) else Color(0xFF0066D6),
-    val ankiNewBlueSoft: Color = if (isDark) Color(0xFF132842) else Color(0xFFE6F0FC),
-    val ankiLearnRed: Color = if (isDark) Color(0xFFFF6259) else Color(0xFFD93829),
-    val ankiLearnRedSoft: Color = if (isDark) Color(0xFF381818) else Color(0xFFFCEAE7),
-    val ankiReviewGreen: Color = if (isDark) Color(0xFF34C759) else Color(0xFF1E874B),
-    val ankiReviewGreenSoft: Color = if (isDark) Color(0xFF13311F) else Color(0xFFE4F5EB),
-)
+    val elevatedL3: Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE7E2D8),
+    val ankiNewBlue: Color = if (isDark) Color(0xFF0A84FF) else Color(0xFF007AFF),
+    val ankiNewBlueSoft: Color = if (isDark) Color(0xFF122742) else Color(0xFFE6F1FF),
+    val ankiLearnRed: Color = if (isDark) Color(0xFFFF453A) else Color(0xFFD72B1F),
+    val ankiLearnRedSoft: Color = if (isDark) Color(0xFF3A1816) else Color(0xFFFCE9E7),
+    val ankiReviewGreen: Color = if (isDark) Color(0xFF30D158) else Color(0xFF248A3D),
+    val ankiReviewGreenSoft: Color = if (isDark) Color(0xFF132F1C) else Color(0xFFE5F4E9),
+) {
+    val elevatedL1: Color get() = studyPlate
+    val elevatedL2: Color get() = if (isDark) studyPlateElevated else canvasAlt
+    val statusGreen: Color get() = matcha
+    val statusAmber: Color get() = amber
+    val statusBlue: Color get() = ankiNewBlue
+    val statusRed: Color get() = vermilion
+}
 
 /**
- * Light Mode: Warm sunlit grouped alabaster canvas (#F4F1EA) with pure elevated cards (#FFFFFF),
- * nested tactile chips (#EDE8DF), and WCAG AA+ (>= 4.6:1) inks.
+ * Warm Paper Light Mode (Apple iOS-26 tonal ladder):
+ * #FAF9F6 Base canvas -> #FFFFFF Elevated L1 cards -> #F2EFE9 Elevated L2 nested pills.
+ * Single restrained Vermilion accent (#D72B1F) + WCAG AA semantic status tokens.
  */
 val SunlitWashiPalette = KanaPalette(
     isDark = false,
-    canvas = Color(0xFFF4F1EA),
-    canvasAlt = Color(0xFFEDE8DF),
+    canvas = Color(0xFFFAF9F6),
+    canvasAlt = Color(0xFFF2EFE9),
     studyPlate = Color(0xFFFFFFFF),
     studyPlateElevated = Color(0xFFFFFFFF),
-    studyPlateBorder = Color(0xFFE4DDD1),
-    inkPrimary = Color(0xFF14161C),
-    inkSecondary = Color(0xFF4A5060),
-    inkMuted = Color(0xFF666D80),
-    vermilion = Color(0xFFD94334),
-    vermilionSoft = Color(0xFFFCEAE7),
-    matcha = Color(0xFF1E874B),
-    matchaSoft = Color(0xFFE4F5EB),
-    indigo = Color(0xFF24477A),
-    indigoSoft = Color(0xFFE6F0FC),
-    amber = Color(0xFFB86A0F),
-    amberSoft = Color(0xFFFDF3E2),
-    plum = Color(0xFF6B4C8C),
-    glassTint = Color(0xCCFFFFFF),
-    glassBorder = Color(0x2814161C),
-    glassHighlight = Color(0xF0FFFFFF),
-    wakeUnlit = Color(0xFFDDD6CA),
-    divider = Color(0xFFDDD6CA),
-    elevatedL3 = Color(0xFFE3DDD2),
-    ankiNewBlue = Color(0xFF0066D6),
-    ankiNewBlueSoft = Color(0xFFE6F0FC),
-    ankiLearnRed = Color(0xFFD93829),
-    ankiLearnRedSoft = Color(0xFFFCEAE7),
-    ankiReviewGreen = Color(0xFF1E874B),
-    ankiReviewGreenSoft = Color(0xFFE4F5EB),
+    studyPlateBorder = Color(0xFFE7E2D9),
+    inkPrimary = Color(0xFF111114),
+    inkSecondary = Color(0xFF52525B),
+    inkMuted = Color(0xFF6B6B74),
+    vermilion = Color(0xFFD72B1F),
+    vermilionSoft = Color(0xFFFCE9E7),
+    matcha = Color(0xFF248A3D),
+    matchaSoft = Color(0xFFE5F4E9),
+    indigo = Color(0xFF007AFF),
+    indigoSoft = Color(0xFFE6F1FF),
+    amber = Color(0xFFC93400),
+    amberSoft = Color(0xFFFDEDE6),
+    plum = Color(0xFF5856D6),
+    glassTint = Color(0xE0FFFFFF),
+    glassBorder = Color(0x14000000),
+    glassHighlight = Color(0x66FFFFFF),
+    wakeUnlit = Color(0xFFE5DFD5),
+    divider = Color(0xFFDED8CE),
+    elevatedL3 = Color(0xFFE7E2D8),
+    ankiNewBlue = Color(0xFF007AFF),
+    ankiNewBlueSoft = Color(0xFFE6F1FF),
+    ankiLearnRed = Color(0xFFD72B1F),
+    ankiLearnRedSoft = Color(0xFFFCE9E7),
+    ankiReviewGreen = Color(0xFF248A3D),
+    ankiReviewGreenSoft = Color(0xFFE5F4E9),
 )
 
 /**
- * Dark Mode: True iOS OLED Base -> Elevated tonal surface hierarchy:
- * #000000 (Base canvas) -> #1C1C1E (Elevated L1 cards/sections) ->
- * #2C2C2E (Elevated L2 sheets/chips) -> #3A3A3C (Elevated L3 active controls).
+ * Pure Apple OLED Dark Mode (iOS-26 Base -> Elevated luminance ladder):
+ * #000000 Base canvas -> #1C1C1E Elevated L1 cards/sheets -> #2C2C2E Elevated L2 nested pills/controls
+ * -> #3A3A3C Elevated L3 active surfaces. Single restrained Vermilion accent (#FF453A).
  */
 val KyotoLanternPalette = KanaPalette(
     isDark = true,
@@ -100,35 +108,37 @@ val KyotoLanternPalette = KanaPalette(
     studyPlate = Color(0xFF1C1C1E),
     studyPlateElevated = Color(0xFF2C2C2E),
     studyPlateBorder = Color(0xFF2C2C2E),
-    inkPrimary = Color(0xFFF5F3EE),
-    inkSecondary = Color(0xFFC7C7CC),
+    inkPrimary = Color(0xFFFFFFFF),
+    inkSecondary = Color(0xFFB8B8BF),
     inkMuted = Color(0xFF98989F),
-    vermilion = Color(0xFFFF5A4A),
-    vermilionSoft = Color(0xFF381818),
-    matcha = Color(0xFF34C759),
-    matchaSoft = Color(0xFF13311F),
-    indigo = Color(0xFF5E9EFF),
-    indigoSoft = Color(0xFF132842),
-    amber = Color(0xFFFFB340),
-    amberSoft = Color(0xFF332614),
-    plum = Color(0xFFBF94FF),
-    glassTint = Color(0xCC1C1C1E),
-    glassBorder = Color(0x3DFFFFFF),
-    glassHighlight = Color(0x78FFFFFF),
+    vermilion = Color(0xFFFF453A),
+    vermilionSoft = Color(0xFF3A1816),
+    matcha = Color(0xFF30D158),
+    matchaSoft = Color(0xFF132F1C),
+    indigo = Color(0xFF0A84FF),
+    indigoSoft = Color(0xFF122742),
+    amber = Color(0xFFFF9F0A),
+    amberSoft = Color(0xFF33230D),
+    plum = Color(0xFF5E5CE6),
+    glassTint = Color(0xDB1C1C1E),
+    glassBorder = Color(0x1FFFFFFF),
+    glassHighlight = Color(0x24FFFFFF),
     wakeUnlit = Color(0xFF38383A),
     divider = Color(0xFF38383A),
     elevatedL3 = Color(0xFF3A3A3C),
-    ankiNewBlue = Color(0xFF3E9BFF),
-    ankiNewBlueSoft = Color(0xFF132842),
-    ankiLearnRed = Color(0xFFFF6259),
-    ankiLearnRedSoft = Color(0xFF381818),
-    ankiReviewGreen = Color(0xFF34C759),
-    ankiReviewGreenSoft = Color(0xFF13311F),
+    ankiNewBlue = Color(0xFF0A84FF),
+    ankiNewBlueSoft = Color(0xFF122742),
+    ankiLearnRed = Color(0xFFFF453A),
+    ankiLearnRedSoft = Color(0xFF3A1816),
+    ankiReviewGreen = Color(0xFF30D158),
+    ankiReviewGreenSoft = Color(0xFF132F1C),
 )
 
 val LocalKanaPalette = staticCompositionLocalOf { SunlitWashiPalette }
+val LocalKanaColors = LocalKanaPalette
 val LocalHandwritingFont = staticCompositionLocalOf { false }
 val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalReduceTransparency = staticCompositionLocalOf { false }
 
 val ZenMaruFamily = FontFamily(
     Font(R.font.zen_maru_gothic_regular, FontWeight.Normal),
@@ -159,7 +169,7 @@ fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 /**
  * Apple HIG Default (Large) phone-first semantic Dynamic Type scale mapped onto Kana Studio's
- * authentic Japanese font families. Enforces a strict >= 11.sp floor across all UI copy.
+ * Japanese font families. Enforces a strict >= 11.sp floor and exports tabular numeral presets.
  */
 object KanaType {
     val largeTitle: TextStyle = TextStyle(
@@ -241,6 +251,13 @@ object KanaType {
         lineHeight = 14.sp,
     )
 
+    val tabularDisplay: TextStyle = largeTitle.tabular()
+    val tabularTitle: TextStyle = title2.tabular()
+    val tabularHeadline: TextStyle = headline.tabular()
+    val tabularSubhead: TextStyle = subhead.tabular()
+    val tabularFootnote: TextStyle = footnote.tabular()
+    val tabularCaption: TextStyle = caption1.tabular()
+
     fun tabular(style: TextStyle): TextStyle = style.tabular()
 }
 
@@ -267,6 +284,7 @@ fun KanaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     handwritingFont: Boolean = false,
     reduceMotion: Boolean = false,
+    reduceTransparency: Boolean = reduceMotion,
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) KyotoLanternPalette else SunlitWashiPalette
@@ -312,6 +330,7 @@ fun KanaTheme(
         LocalKanaPalette provides palette,
         LocalHandwritingFont provides handwritingFont,
         LocalReduceMotion provides reduceMotion,
+        LocalReduceTransparency provides reduceTransparency,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

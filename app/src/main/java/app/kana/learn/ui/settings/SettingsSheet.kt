@@ -2,25 +2,15 @@ package app.kana.learn.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,15 +22,9 @@ import androidx.compose.ui.unit.sp
 import app.kana.learn.model.CompanionId
 import app.kana.learn.model.ThemeMode
 import app.kana.learn.model.UserSettings
-import app.kana.learn.ui.components.InsetGroupedIconBadge
-import app.kana.learn.ui.components.InsetGroupedRow
-import app.kana.learn.ui.components.InsetGroupedSection
-import app.kana.learn.ui.components.IosSegmentedControl
-import app.kana.learn.ui.components.IosSheetGrabber
-import app.kana.learn.ui.components.LiquidToggle
-import app.kana.learn.ui.components.SlideToConfirm
-import app.kana.learn.ui.components.concentricRadius
+import app.kana.learn.ui.components.*
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.motion.iosPressScale
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.studyGlyphFontFamily
@@ -71,9 +55,10 @@ fun SettingsSheet(
     onImportApkgDeck: () -> Unit,
     onRunDiagnostic: () -> Unit,
     onResetProgress: () -> Unit,
+    onSelectCompanionId: (String) -> Unit = {},
 ) {
     val palette = KanaThemeTokens.palette
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -106,6 +91,7 @@ fun SettingsSheet(
             onImportApkgDeck = onImportApkgDeck,
             onRunDiagnostic = onRunDiagnostic,
             onResetProgress = onResetProgress,
+            onSelectCompanionId = onSelectCompanionId,
         )
     }
 }
@@ -136,12 +122,15 @@ internal fun SettingsSheetContent(
     onImportApkgDeck: () -> Unit,
     onRunDiagnostic: () -> Unit,
     onResetProgress: () -> Unit,
+    onSelectCompanionId: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
     val themeModes = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
     val selectedThemeIdx = themeModes.indexOfFirst { it.id == settings.themeMode }.coerceAtLeast(0)
     val previewRadius = concentricRadius(18.dp, 6.dp)
+    val closeInt = remember { MutableInteractionSource() }
+    val closePressed by closeInt.collectIsPressedAsState()
 
     Column(
         modifier = modifier
@@ -155,84 +144,55 @@ internal fun SettingsSheetContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             IosSheetGrabber()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Settings",
-                        color = palette.inkPrimary,
-                        style = KanaType.title2,
-                    )
-                    Text(
-                        text = "Stored locally on this device",
-                        color = palette.inkSecondary,
-                        style = KanaType.subhead,
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Settings", color = palette.inkPrimary, style = KanaType.title2)
+                    Text("Stored locally on this device", color = palette.inkSecondary, style = KanaType.subhead)
                 }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .iosPressScale(pressed = closePressed)
                         .clip(CircleShape)
                         .background(palette.studyPlate)
-                        .clickable(role = Role.Button, onClick = onDismiss),
+                        .clickable(interactionSource = closeInt, indication = null, role = Role.Button, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = KanaIcons.Close,
-                        contentDescription = "Close settings",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Icon(KanaIcons.Close, contentDescription = "Close settings", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
                 }
             }
         }
+
+        // Study Companion (5 hand-crafted 2D marker animals rendered live with MarkerAnimalRig)
+        StudyCompanionPickerSection(
+            activeCompanion = settings.activeCompanion,
+            avatarId = settings.avatarId,
+            onPickCompanion = { id, _, _ ->
+                onTickHaptic()
+                onSelectCompanionId(id)
+            },
+        )
 
         // Appearance & Typography (.insetGrouped)
         InsetGroupedSection(
             header = "Appearance",
             footer = "Dark mode uses true OLED black with elevated charcoal surfaces.",
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                 IosSegmentedControl(
                     options = listOf("Light", "Dark", "System"),
                     selectedIndex = selectedThemeIdx,
                     onSelect = { idx -> onSelectThemeMode(themeModes[idx]) },
                 )
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 16.dp),
-                thickness = 0.5.dp,
-                color = palette.divider,
-            )
-
+            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = palette.divider)
             InsetGroupedRow(
                 title = "Klee One handwriting font",
                 subtitle = "Cursive classroom kana shapes",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Library,
-                        containerColor = palette.indigo,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.handwritingFont,
-                        onCheckedChange = onToggleHandwritingFont,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Library, palette.indigo) },
+                trailing = { LiquidToggle(settings.handwritingFont, onToggleHandwritingFont) },
                 showDivider = false,
             )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -260,75 +220,33 @@ internal fun SettingsSheetContent(
         }
 
         // Audio & Haptics (.insetGrouped)
-        InsetGroupedSection(
-            header = "Audio & Haptics",
-        ) {
+        InsetGroupedSection(header = "Audio & Haptics") {
             InsetGroupedRow(
                 title = "Auto-play Japanese audio",
                 subtitle = "Plays native studio audio on new cards",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Speaker,
-                        containerColor = palette.vermilion,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.audioAutoPlay,
-                        onCheckedChange = onToggleAudioAutoPlay,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Speaker, palette.vermilion) },
+                trailing = { LiquidToggle(settings.audioAutoPlay, onToggleAudioAutoPlay) },
                 showDivider = true,
             )
             InsetGroupedRow(
                 title = "0.75x slow audio default",
                 subtitle = "Start exercises and flashcards slower",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Slow075,
-                        containerColor = palette.amber,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.slowAudioDefault,
-                        onCheckedChange = onToggleSlowAudioDefault,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Slow075, palette.amber) },
+                trailing = { LiquidToggle(settings.slowAudioDefault, onToggleSlowAudioDefault) },
                 showDivider = true,
             )
             InsetGroupedRow(
                 title = "Sound FX",
                 subtitle = "Tactile foley cues for answers and stamps",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Spark,
-                        containerColor = palette.ankiNewBlue,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.soundFxEnabled,
-                        onCheckedChange = onToggleSoundFx,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Spark, palette.ankiNewBlue) },
+                trailing = { LiquidToggle(settings.soundFxEnabled, onToggleSoundFx) },
                 showDivider = true,
             )
             InsetGroupedRow(
                 title = "Haptics",
                 subtitle = "Crisp mechanical taps on keycaps and scrubbers",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Check,
-                        containerColor = palette.ankiReviewGreen,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.hapticsEnabled,
-                        onCheckedChange = onToggleHaptics,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Check, palette.ankiReviewGreen) },
+                trailing = { LiquidToggle(settings.hapticsEnabled, onToggleHaptics) },
                 showDivider = false,
             )
         }
@@ -341,23 +259,12 @@ internal fun SettingsSheetContent(
             InsetGroupedRow(
                 title = "Reduce motion",
                 subtitle = "Disables springs, confetti, and 3D rotation",
-                leading = {
-                    InsetGroupedIconBadge(
-                        icon = KanaIcons.Settings,
-                        containerColor = palette.plum,
-                    )
-                },
-                trailing = {
-                    LiquidToggle(
-                        checked = settings.reduceMotion,
-                        onCheckedChange = onToggleReduceMotion,
-                    )
-                },
+                leading = { InsetGroupedIconBadge(KanaIcons.Settings, palette.plum) },
+                trailing = { LiquidToggle(settings.reduceMotion, onToggleReduceMotion) },
                 showDivider = false,
             )
         }
 
-        // Daily Pace (countable stepper + WakeBars scrubber rows)
         DailyPaceWakeBarsSection(
             dailyGoalSessions = settings.dailyGoalSessions,
             newKanaPerDay = settings.newKanaPerDay,
@@ -368,7 +275,6 @@ internal fun SettingsSheetContent(
             onTickHaptic = onTickHaptic,
         )
 
-        // Decks, Backup & Diagnostic (.insetGrouped)
         BackupAndApkgSection(
             importInProgress = importInProgress,
             importStatusMessage = importStatusMessage,
@@ -382,40 +288,22 @@ internal fun SettingsSheetContent(
             },
         )
 
-        // Isolated bottom destructive section (HIG Rule 14)
         InsetGroupedSection(
             header = "Reset",
             footer = "Clears FSRS review history, mastery levels, and mix-up counts on this device. This cannot be undone.",
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = "Reset progress",
-                    color = palette.ankiLearnRed,
-                    style = KanaType.headline,
-                )
-                SlideToConfirm(
-                    label = "Slide to reset progress",
-                    onConfirm = onResetProgress,
-                    confirmedLabel = "Progress cleared",
-                    accentColor = palette.ankiLearnRed,
-                )
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Reset progress", color = palette.ankiLearnRed, style = KanaType.headline)
+                SlideToConfirm("Slide to reset progress", onResetProgress, confirmedLabel = "Progress cleared", accentColor = palette.ankiLearnRed)
             }
         }
 
-        // Muted app provenance footer (Linear / N26 standard)
         Text(
-            text = "kana v2.0 · Local SQLite v2 + FSRS-5",
+            text = "kana v3.0.0 · Local SQLite v2 + FSRS-5",
             color = palette.inkMuted,
             style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         )
     }
 }

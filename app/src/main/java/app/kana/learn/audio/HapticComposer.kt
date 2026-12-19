@@ -19,9 +19,9 @@ enum class HapticCue {
 }
 
 /**
- * Hardware tactile haptics composer.
- * Uses Android VibrationEffect.Composition primitives (PRIMITIVE_TICK, PRIMITIVE_CLICK,
- * PRIMITIVE_THUD, PRIMITIVE_QUICK_RISE) on API 30+ with crisp amplitude waveforms on API 29.
+ * Hardware tactile haptics composer calibrated across API 26..37 (Redmi Note 10 Lite through Pixel).
+ * Uses VibrationEffect.Composition primitives on API 30+ (and PRIMITIVE_THUD on API 31+),
+ * with clean amplitude-safe VibrationEffect.createOneShot / createWaveform fallbacks on API 26..29.
  */
 class HapticComposer(context: Context) {
 
@@ -49,9 +49,9 @@ class HapticComposer(context: Context) {
 
         runCatching {
             val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                composeApi30(vib, cue) ?: fallbackWaveform(cue)
+                composeApi30(vib, cue) ?: fallbackApi26Effect(vib, cue)
             } else {
-                fallbackWaveform(cue)
+                fallbackApi26Effect(vib, cue)
             }
             vib.vibrate(effect)
         }
@@ -62,11 +62,19 @@ class HapticComposer(context: Context) {
         vib: Vibrator,
         cue: HapticCue,
     ): VibrationEffect? {
-        val hasTick = vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
-        val hasClick = vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
-        val hasQuickRise = vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE)
+        val hasTick = runCatching {
+            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
+        }.getOrDefault(false)
+        val hasClick = runCatching {
+            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+        }.getOrDefault(false)
+        val hasQuickRise = runCatching {
+            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE)
+        }.getOrDefault(false)
         val hasThud = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD)
+            runCatching {
+                vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD)
+            }.getOrDefault(false)
 
         val comp = VibrationEffect.startComposition()
         return when (cue) {
@@ -143,31 +151,66 @@ class HapticComposer(context: Context) {
         }
     }
 
-    private fun fallbackWaveform(cue: HapticCue): VibrationEffect = when (cue) {
-        HapticCue.TICK -> VibrationEffect.createOneShot(9L, 95)
-        HapticCue.SELECT -> VibrationEffect.createOneShot(12L, 125)
-        HapticCue.FLIP -> VibrationEffect.createOneShot(11L, 110)
-        HapticCue.CORRECT -> VibrationEffect.createWaveform(
-            longArrayOf(0L, 12L, 38L, 18L),
-            intArrayOf(0, 120, 0, 185),
-            -1,
-        )
-        HapticCue.WRONG -> VibrationEffect.createWaveform(
-            longArrayOf(0L, 26L, 56L, 24L),
-            intArrayOf(0, 180, 0, 130),
-            -1,
-        )
-        HapticCue.HANKO -> VibrationEffect.createOneShot(24L, 215)
-        HapticCue.STREAK -> VibrationEffect.createWaveform(
-            longArrayOf(0L, 14L, 42L, 20L),
-            intArrayOf(0, 160, 0, 210),
-            -1,
-        )
-        HapticCue.COMPLETE -> VibrationEffect.createWaveform(
-            longArrayOf(0L, 14L, 46L, 16L, 48L, 32L),
-            intArrayOf(0, 130, 0, 175, 0, 225),
-            -1,
-        )
+    /**
+     * API 26..29 safe fallback (and fallback when API 30+ primitives are unavailable).
+     * Devices lacking hardware amplitude control (common on ERM motors / older MIUI builds)
+     * receive crisp DEFAULT_AMPLITUDE VibrationEffect.createOneShot pulses.
+     */
+    private fun fallbackApi26Effect(
+        vib: Vibrator,
+        cue: HapticCue,
+    ): VibrationEffect {
+        val supportsAmplitude = runCatching { vib.hasAmplitudeControl() }.getOrDefault(false)
+        if (!supportsAmplitude) {
+            return fallbackOneShot(cue, amplitude = VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        return runCatching {
+            when (cue) {
+                HapticCue.TICK -> VibrationEffect.createOneShot(9L, 95)
+                HapticCue.SELECT -> VibrationEffect.createOneShot(12L, 125)
+                HapticCue.FLIP -> VibrationEffect.createOneShot(11L, 110)
+                HapticCue.HANKO -> VibrationEffect.createOneShot(24L, 215)
+                HapticCue.CORRECT -> VibrationEffect.createWaveform(
+                    longArrayOf(0L, 12L, 38L, 18L),
+                    intArrayOf(0, 120, 0, 185),
+                    -1,
+                )
+                HapticCue.WRONG -> VibrationEffect.createWaveform(
+                    longArrayOf(0L, 26L, 56L, 24L),
+                    intArrayOf(0, 180, 0, 130),
+                    -1,
+                )
+                HapticCue.STREAK -> VibrationEffect.createWaveform(
+                    longArrayOf(0L, 14L, 42L, 20L),
+                    intArrayOf(0, 160, 0, 210),
+                    -1,
+                )
+                HapticCue.COMPLETE -> VibrationEffect.createWaveform(
+                    longArrayOf(0L, 14L, 46L, 16L, 48L, 32L),
+                    intArrayOf(0, 130, 0, 175, 0, 225),
+                    -1,
+                )
+            }
+        }.getOrElse {
+            fallbackOneShot(cue, amplitude = VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+    }
+
+    private fun fallbackOneShot(
+        cue: HapticCue,
+        amplitude: Int,
+    ): VibrationEffect {
+        val durationMs = when (cue) {
+            HapticCue.TICK -> 10L
+            HapticCue.SELECT -> 14L
+            HapticCue.FLIP -> 12L
+            HapticCue.CORRECT -> 18L
+            HapticCue.WRONG -> 34L
+            HapticCue.HANKO -> 26L
+            HapticCue.STREAK -> 22L
+            HapticCue.COMPLETE -> 38L
+        }
+        return VibrationEffect.createOneShot(durationMs, amplitude)
     }
 
     private fun isRobolectricRuntime(): Boolean {

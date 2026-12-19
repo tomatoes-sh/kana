@@ -10,11 +10,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,15 +46,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kana.learn.ui.components.HankoStamp
-import app.kana.learn.ui.components.SpringKeycap
 import app.kana.learn.ui.components.staggeredSpringReveal
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.motion.iosPressScale
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.tabular
 
-// Alternating spatial trail X fractions giving 17.sp titles generous horizontal line width on 360dp phones
 private val TRAIL_X_FRACTIONS = floatArrayOf(0.20f, 0.40f, 0.80f, 0.40f)
 
 private fun trailFractionFor(index: Int): Float =
@@ -66,11 +68,12 @@ internal fun WindingTrailUnitRow(
     onUnitClick: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = LocalReduceMotion.current
     val currFrac = trailFractionFor(rowIndex)
     val prevFrac = if (isFirstInChapter) currFrac else trailFractionFor(rowIndex - 1)
     val nextFrac = if (isLastInChapter) currFrac else trailFractionFor(rowIndex + 1)
-    val rowHeight = if (unit.isActive) 154.dp else 112.dp
-    val medallionCenterYDp = 50.dp
+    val rowHeight = if (unit.isActive) 152.dp else 110.dp
+    val medallionCenterYDp = 48.dp
     val medallionBoxDp = 76.dp
 
     val spineCompletedColor = palette.matcha.copy(alpha = 0.80f)
@@ -84,7 +87,7 @@ internal fun WindingTrailUnitRow(
     ) {
         val totalWidthDp = maxWidth
 
-        // C1-continuous seamless Bezier spine meeting at midpoint X with vertical tangents on every seam
+        // C1-continuous Bezier spine meeting smoothly at midpoint X
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -94,29 +97,18 @@ internal fun WindingTrailUnitRow(
             val nextX = w * nextFrac
             val midPrevX = (prevX + currX) * 0.5f
             val midNextX = (currX + nextX) * 0.5f
-            val strokeW = 3.5.dp.toPx()
+            val strokeW = 3.dp.toPx()
             val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f)
 
             if (!isFirstInChapter) {
                 val topPath = Path().apply {
                     moveTo(midPrevX, 0f)
-                    cubicTo(
-                        0.25f * prevX + 0.75f * currX,
-                        centerY * 0.25f,
-                        currX,
-                        centerY * 0.50f,
-                        currX,
-                        centerY,
-                    )
+                    cubicTo(0.25f * prevX + 0.75f * currX, centerY * 0.25f, currX, centerY * 0.50f, currX, centerY)
                 }
                 drawPath(
                     path = topPath,
                     color = if (unit.completed || unit.isActive) spineCompletedColor else spineMutedColor,
-                    style = Stroke(
-                        width = strokeW,
-                        cap = StrokeCap.Round,
-                        pathEffect = if (unit.completed || unit.isActive) null else dash,
-                    ),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round, pathEffect = if (unit.completed || unit.isActive) null else dash),
                 )
             }
 
@@ -124,32 +116,19 @@ internal fun WindingTrailUnitRow(
                 val bottomSpan = h - centerY
                 val bottomPath = Path().apply {
                     moveTo(currX, centerY)
-                    cubicTo(
-                        currX,
-                        centerY + bottomSpan * 0.50f,
-                        0.75f * currX + 0.25f * nextX,
-                        centerY + bottomSpan * 0.75f,
-                        midNextX,
-                        h,
-                    )
+                    cubicTo(currX, centerY + bottomSpan * 0.50f, 0.75f * currX + 0.25f * nextX, centerY + bottomSpan * 0.75f, midNextX, h)
                 }
                 drawPath(
                     path = bottomPath,
                     color = if (unit.completed) spineCompletedColor else spineMutedColor,
-                    style = Stroke(
-                        width = strokeW,
-                        cap = StrokeCap.Round,
-                        pathEffect = if (unit.completed) null else dash,
-                    ),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round, pathEffect = if (unit.completed) null else dash),
                 )
             }
         }
 
-        // Copy placed cleanly on the wider open side of the trail; keep hanko stamp on opposite rim
         val copyOnRight = currFrac < 0.60f
-
-        // Medallion centered strictly on (totalWidthDp * currFrac, medallionCenterYDp)
         val medallionCenterXDp = totalWidthDp * currFrac
+
         Box(
             modifier = Modifier.offset(
                 x = medallionCenterXDp - medallionBoxDp / 2,
@@ -163,13 +142,12 @@ internal fun WindingTrailUnitRow(
             )
         }
 
-        // 17.sp unit title + 13.sp tabular metadata placed on the wider open side with generous clearance
         if (copyOnRight) {
             val copyStartDp = medallionCenterXDp + 48.dp
             val copyWidthDp = (totalWidthDp - copyStartDp - 2.dp).coerceAtLeast(132.dp)
             Column(
                 modifier = Modifier
-                    .offset(x = copyStartDp, y = 20.dp)
+                    .offset(x = copyStartDp, y = 18.dp)
                     .width(copyWidthDp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -179,7 +157,7 @@ internal fun WindingTrailUnitRow(
             val copyWidthDp = (medallionCenterXDp - 48.dp).coerceAtLeast(132.dp)
             Column(
                 modifier = Modifier
-                    .offset(x = 2.dp, y = 20.dp)
+                    .offset(x = 2.dp, y = 18.dp)
                     .width(copyWidthDp),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -188,19 +166,25 @@ internal fun WindingTrailUnitRow(
             }
         }
 
-        // Active unit primary pill CTA anchored cleanly below medallion
         if (unit.isActive) {
-            SpringKeycap(
-                onClick = onUnitClick,
-                containerColor = palette.vermilion,
-                contentColor = Color.White,
-                borderColor = Color.Transparent,
-                cornerRadius = 999.dp,
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+            val ctaInteraction = remember { MutableInteractionSource() }
+            val ctaPressed by ctaInteraction.collectIsPressedAsState()
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 6.dp)
-                    .defaultMinSize(minHeight = 48.dp),
+                    .defaultMinSize(minHeight = 48.dp)
+                    .iosPressScale(pressed = ctaPressed, reduceMotion = reduceMotion)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.vermilion)
+                    .clickable(
+                        interactionSource = ctaInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onUnitClick,
+                    )
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "Start Unit ${unit.number}",
@@ -220,6 +204,8 @@ private fun UnitMedallionNode(
 ) {
     val palette = KanaThemeTokens.palette
     val reduceMotion = LocalReduceMotion.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
 
     val haloPhase = if (unit.isActive && !reduceMotion) {
         val transition = rememberInfiniteTransition(label = "activeUnitHalo")
@@ -245,20 +231,20 @@ private fun UnitMedallionNode(
     val fillColor = when {
         unit.isActive -> palette.vermilion
         unit.completed -> palette.studyPlate
-        unit.isLocked -> palette.canvasAlt
+        unit.isLocked -> palette.elevatedL2
         else -> palette.studyPlate
     }
-    val lipColor = when {
-        unit.isActive -> palette.vermilion.copy(alpha = 0.55f)
-        unit.completed -> palette.matcha.copy(alpha = 0.38f)
-        else -> palette.divider
-    }
 
-    Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-        // Subtle breathing halo on the current active unit node (disabled under Reduce Motion)
+    Box(
+        modifier = Modifier
+            .size(76.dp)
+            .iosPressScale(pressed = pressed, reduceMotion = reduceMotion),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Animated current-node pulse ring (frozen cleanly under reduceMotion)
         if (unit.isActive) {
-            val haloScale = if (reduceMotion) 1.0f else 1.0f + haloPhase * 0.14f
-            val haloAlpha = if (reduceMotion) 0.18f else 0.28f - haloPhase * 0.16f
+            val haloScale = if (reduceMotion) 1.08f else 1.0f + haloPhase * 0.18f
+            val haloAlpha = if (reduceMotion) 0.22f else 0.34f - haloPhase * 0.20f
             Box(
                 modifier = Modifier
                     .size(66.dp)
@@ -267,21 +253,13 @@ private fun UnitMedallionNode(
                         scaleY = haloScale
                         alpha = haloAlpha
                     }
+                    .border(width = 2.5.dp, color = palette.vermilion, shape = CircleShape)
                     .clip(CircleShape)
-                    .background(palette.vermilion),
+                    .background(palette.vermilion.copy(alpha = 0.25f)),
             )
         }
 
-        // Tactile physical base lip
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .offset(y = 3.dp)
-                .clip(CircleShape)
-                .background(lipColor),
-        )
-
-        // Primary disc (>= 48dp touch target)
+        // Tactile circular node (>= 48dp touch target)
         Box(
             modifier = Modifier
                 .size(60.dp)
@@ -292,7 +270,12 @@ private fun UnitMedallionNode(
                     color = ringColor,
                     shape = CircleShape,
                 )
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (unit.isLocked) {
@@ -311,7 +294,7 @@ private fun UnitMedallionNode(
             }
         }
 
-        // Vermilion 済 seal spring-stamp anchored on outer rim opposite the unit title
+        // Vermilion 済 hanko seal on completed units
         if (unit.completed) {
             HankoStamp(
                 text = "済",

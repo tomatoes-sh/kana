@@ -106,10 +106,12 @@ class AntiSerialAndDistractorTest {
     }
 
     @Test
-    fun jlptPosNormalizationCoversAllFiveBuckets() {
+    fun jlptPosNormalizationCoversAllStrictBuckets() {
         assertEquals(CanonicalPos.NOUN, DistractorEngine.normalizePos("Noun"))
         assertEquals(CanonicalPos.NOUN, DistractorEngine.normalizePos("Verbal Noun"))
-        assertEquals(CanonicalPos.NOUN, DistractorEngine.normalizePos("Pronoun"))
+        assertEquals(CanonicalPos.PRONOUN, DistractorEngine.normalizePos("Pronoun"))
+        assertEquals(CanonicalPos.NUMBER, DistractorEngine.normalizePos("Number"))
+        assertEquals(CanonicalPos.TIME, DistractorEngine.normalizePos("Time"))
         assertEquals(CanonicalPos.VERB, DistractorEngine.normalizePos("Verb"))
         assertEquals(CanonicalPos.I_ADJECTIVE, DistractorEngine.normalizePos("Adjective"))
         assertEquals(CanonicalPos.I_ADJECTIVE, DistractorEngine.normalizePos("i-Adjective"))
@@ -125,7 +127,7 @@ class AntiSerialAndDistractorTest {
         for (vocab in repo.jlptBundle.vocab) {
             val distractors = DistractorEngine.buildJlptVocabDistractors(vocab, repo, count = 3, rng = rng)
             assertEquals("Must return 3 distractors for ${vocab.id}", 3, distractors.size)
-            val expectedPos = DistractorEngine.normalizePos(vocab.pos)
+            val expectedPos = DistractorEngine.inferPos(vocab)
             for (d in distractors) {
                 assertEquals(
                     "NEVER leak across JLPT levels (${vocab.id} is ${vocab.level}, got ${d.id} ${d.level})",
@@ -133,9 +135,9 @@ class AntiSerialAndDistractorTest {
                     d.level,
                 )
                 assertEquals(
-                    "Tier 1 must preserve exact normalized POS for ${vocab.id} (${vocab.pos})",
+                    "Tier 1 must preserve exact inferred POS for ${vocab.id} (${vocab.pos} -> $expectedPos)",
                     expectedPos,
-                    DistractorEngine.normalizePos(d.pos),
+                    DistractorEngine.inferPos(d),
                 )
             }
         }
@@ -147,10 +149,24 @@ class AntiSerialAndDistractorTest {
         assertEquals(64, repo.jlptBundle.units.size)
         for (unit in repo.jlptBundle.units) {
             val session = SessionBuilders.buildJlptUnitSession(unit, repo, rng = rng)
-            assertTrue("Unit ${unit.id} must have 8-12 questions", session.questions.size in 8..12)
+            assertTrue("Unit ${unit.id} must have 8-14 questions (got ${session.questions.size})", session.questions.size in 8..14)
             for (q in session.questions) {
-                assertTrue("Question ${q.id} in ${unit.id} must have options", q.options.size >= 3)
-                assertTrue("Question ${q.id} must include correctOptionId", q.options.any { it.id == q.correctOptionId })
+                when (q.kind) {
+                    ExerciseKind.STUDY_INTRO -> {
+                        assertTrue("STUDY_INTRO ${q.id} must have Got it option", q.options.any { it.id == q.correctOptionId })
+                    }
+                    ExerciseKind.PAIR_MATCH_4X2 -> {
+                        assertEquals("PAIR_MATCH_4X2 ${q.id} must have 4 matchPairs", 4, q.matchPairs.size)
+                    }
+                    ExerciseKind.SENTENCE_BUILD -> {
+                        assertTrue("SENTENCE_BUILD ${q.id} must have >= 3 tiles", q.sentenceTiles.size >= 3)
+                        assertEquals(q.expectedTileOrder.sorted(), q.sentenceTiles.sorted())
+                    }
+                    else -> {
+                        assertTrue("Question ${q.id} in ${unit.id} must have options", q.options.size >= 3)
+                        assertTrue("Question ${q.id} must include correctOptionId", q.options.any { it.id == q.correctOptionId })
+                    }
+                }
             }
             val previews = SessionBuilders.buildHomePreviewItems(unit, repo)
             assertTrue("Unit ${unit.id} must produce preview chips", previews.isNotEmpty())
