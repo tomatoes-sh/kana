@@ -1,241 +1,322 @@
 package app.kana.learn.ui.onboarding
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.kana.learn.model.JlptTrackMeta
 import app.kana.learn.model.KanaAssets
+import app.kana.learn.model.StudyTrack
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
+import app.kana.learn.ui.components.DarumaEyeCanvas
+import app.kana.learn.ui.components.InsetGroupedRow
+import app.kana.learn.ui.components.InsetGroupedSection
 import app.kana.learn.ui.components.KanaAssetImage
+import app.kana.learn.ui.components.LookalikeStrokeCanvas
 import app.kana.learn.ui.components.StudyPlate
-import app.kana.learn.ui.glass.LiquidGlassHeaderPill
+import app.kana.learn.ui.components.concentricRadius
+import app.kana.learn.ui.components.staggeredSpringReveal
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 
-internal data class PromiseCardSpec(
+internal data class OnboardingFeatureSpec(
     val drawableName: String,
     val title: String,
     val body: String,
     val fallbackLabel: String,
 )
 
-internal val ONBOARDING_PROMISES = listOf(
-    PromiseCardSpec(
-        drawableName = KanaAssets.ONBOARD_LOOKALIKE,
-        title = "Spot twins early",
-        body = "Train ぬ vs め and シ vs ツ side by side before habits set.",
-        fallbackLabel = "Lookalikes",
+internal val ONBOARDING_FEATURES = listOf(
+    OnboardingFeatureSpec(
+        drawableName = KanaAssets.FEAT_LOOKALIKE_MIRROR,
+        title = "Spot twins side by side",
+        body = "Train ぬ vs め and シ vs ツ together before mix-ups turn into habits.",
+        fallbackLabel = "Twins",
     ),
-    PromiseCardSpec(
-        drawableName = KanaAssets.ONBOARD_SHUFFLE,
-        title = "Never chart order",
-        body = "Every drill shuffles glyphs so you read shapes, not row order.",
-        fallbackLabel = "Shuffled",
+    OnboardingFeatureSpec(
+        drawableName = KanaAssets.FEAT_DECK_BOX,
+        title = "Shuffled recall, never chart order",
+        body = "Every drill scrambles glyphs so you read shapes anywhere on sight.",
+        fallbackLabel = "Shuffle",
     ),
-    PromiseCardSpec(
-        drawableName = KanaAssets.ONBOARD_JOURNEY,
-        title = "Kana to JLPT N2",
-        body = "Studio audio, kanji radicals, grammar guides, and FSRS reviews.",
-        fallbackLabel = "Kana to N2",
+    OnboardingFeatureSpec(
+        drawableName = KanaAssets.FEAT_AUDIO_BELL,
+        title = "Studio audio and FSRS-5 review",
+        body = "Hear natural Japanese at full or 0.75x speed as reviews space out.",
+        fallbackLabel = "Audio",
     ),
 )
 
 @Composable
-internal fun OnboardingPromiseCard(
-    spec: PromiseCardSpec,
+internal fun OnboardingLookalikeShowcaseCard(
+    modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
     StudyPlate(
-        modifier = Modifier.width(254.dp),
-        elevated = true,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(0.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .staggeredSpringReveal(index = 0, key = "onboard_lookalike"),
+        elevated = false,
+        borderColor = Color.Transparent,
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(16.dp),
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(124.dp),
-            ) {
-                KanaAssetImage(
-                    drawableName = spec.drawableName,
-                    contentDescription = spec.title,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center,
-                    cornerRadius = 0.dp,
-                    fallbackLabel = spec.fallbackLabel,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            Column(
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = spec.title,
-                    color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = spec.body,
-                    color = palette.inkSecondary,
-                    fontFamily = ZenKakuFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AdaptiveAccessibilityRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalSpacing = 10.dp,
+                verticalSpacing = 6.dp,
+                leadingContent = {
+                    Text(
+                        text = "Live stroke anatomy",
+                        color = palette.inkPrimary,
+                        style = KanaType.headline,
+                    )
+                },
+                trailingContent = {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.vermilionSoft)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "ぬ vs め",
+                            color = palette.vermilion,
+                            style = KanaType.footnote,
+                        )
+                    }
+                },
+            )
+
+            LookalikeStrokeCanvas(
+                leftGlyph = "ぬ",
+                rightGlyph = "め",
+                accentLeft = palette.vermilion,
+                accentRight = palette.ankiNewBlue,
+                highlightCue = "ぬ ties a closed loop at the bottom. め sweeps open.",
+                playAnimation = true,
+                height = 148.dp,
+            )
         }
     }
 }
 
 @Composable
-internal fun OnboardingTrackRow(
-    title: String,
-    countsLine: String,
-    badgeText: String,
-    emblemDrawable: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
+internal fun OnboardingFeatureRow(
+    spec: OnboardingFeatureSpec,
+    index: Int,
+    modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val shape = RoundedCornerShape(18.dp)
-    val bg = if (selected) palette.studyPlateElevated else palette.studyPlate
-    val border = if (selected) palette.vermilion else palette.studyPlateBorder
-
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 52.dp)
-            .clip(shape)
-            .background(bg)
-            .border(width = if (selected) 1.75.dp else 1.dp, color = border, shape = shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+            .staggeredSpringReveal(index = index + 1, key = "onboard_feat_${spec.title}")
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (emblemDrawable != null) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(concentricRadius(18.dp, 6.dp)))
+                .background(palette.studyPlate)
+                .padding(5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             KanaAssetImage(
-                drawableName = emblemDrawable,
-                contentDescription = title,
+                drawableName = spec.drawableName,
+                contentDescription = null,
                 contentScale = ContentScale.Fit,
-                cornerRadius = 10.dp,
-                fallbackLabel = badgeText,
+                cornerRadius = 8.dp,
+                fallbackLabel = spec.fallbackLabel,
                 modifier = Modifier.size(34.dp),
             )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.vermilion.copy(alpha = 0.25f))
-                    .padding(bottom = 2.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(palette.studyPlateElevated)
-                        .border(1.dp, palette.vermilion.copy(alpha = 0.42f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = badgeText,
-                        color = palette.vermilion,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 17.sp,
-                    )
-                }
-            }
         }
-
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = title,
+                text = spec.title,
                 color = palette.inkPrimary,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                style = KanaType.headline,
             )
             Text(
-                text = countsLine,
+                text = spec.body,
                 color = palette.inkSecondary,
-                fontFamily = ZenKakuFamily,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = KanaType.subhead,
             )
         }
+    }
+}
 
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(if (selected) palette.vermilion else Color.Transparent)
-                .border(
-                    width = 1.6.dp,
-                    color = if (selected) palette.vermilion else palette.studyPlateBorder,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = KanaIcons.Check,
-                    contentDescription = "Selected",
-                    tint = Color.White,
-                    modifier = Modifier.size(13.dp),
-                )
+@Composable
+internal fun OnboardingDarumaVowCard(
+    selectedTrack: StudyTrack,
+    modifier: Modifier = Modifier,
+) {
+    val palette = KanaThemeTokens.palette
+    val vowTrackTitle = if (selectedTrack == StudyTrack.KANA) "Kana Foundations" else selectedTrack.label
+
+    StudyPlate(
+        modifier = modifier
+            .fillMaxWidth()
+            .staggeredSpringReveal(index = 4, key = "onboard_daruma_vow"),
+        elevated = false,
+        borderColor = Color.Transparent,
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        AdaptiveAccessibilityRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalSpacing = 14.dp,
+            verticalSpacing = 10.dp,
+            leadingContent = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Left eye painted for $vowTrackTitle",
+                        color = palette.inkPrimary,
+                        style = KanaType.headline,
+                    )
+                    Text(
+                        text = "Start a track to brush the left sumi eye. Finish every unit to paint the right eye in gold.",
+                        color = palette.inkSecondary,
+                        style = KanaType.subhead,
+                    )
+                }
+            },
+            trailingContent = {
+                key(selectedTrack.code) {
+                    DarumaEyeCanvas(
+                        eyesPainted = 1,
+                        trackLabel = if (selectedTrack == StudyTrack.KANA) "Kana" else selectedTrack.code,
+                        size = 74.dp,
+                        animateLatestEye = true,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun OnboardingTrackSelectorGroup(
+    selectedTrack: StudyTrack,
+    trackByLevel: Map<String, JlptTrackMeta>,
+    kanjiCountByLevel: Map<String, Int>,
+    onSelectTrack: (StudyTrack) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = KanaThemeTokens.palette
+    val tracks = StudyTrack.entries
+
+    InsetGroupedSection(
+        modifier = modifier.staggeredSpringReveal(index = 5, key = "onboard_tracks"),
+        header = "Choose starting track",
+        footer = "You can switch between Kana and JLPT tracks anytime without losing progress.",
+        cornerRadius = 20.dp,
+    ) {
+        tracks.forEachIndexed { idx, track ->
+            val selected = track == selectedTrack
+            val meta = trackByLevel[track.code]
+            val title = if (track == StudyTrack.KANA) "Start with Kana" else "Jump to ${track.label}"
+            val subtitle = if (track == StudyTrack.KANA) {
+                "208 kana · 2-min placement check"
+            } else {
+                val kanjiCount = kanjiCountByLevel[track.code] ?: meta?.kanjiCount ?: 0
+                val grammarCount = meta?.grammarCount ?: 0
+                val coreCount = meta?.coreWordCount ?: 0
+                buildString {
+                    append("$kanjiCount kanji")
+                    if (grammarCount > 0) append(" · $grammarCount grammar")
+                    if (coreCount > 0) append(" · $coreCount core")
+                }
             }
+            val emblemDrawable = if (track == StudyTrack.KANA) {
+                KanaAssets.FEAT_LOOKALIKE_MIRROR
+            } else {
+                KanaAssets.TRACK_EMBLEMS[track.code]
+            }
+
+            InsetGroupedRow(
+                title = title,
+                subtitle = subtitle,
+                showDivider = idx < tracks.lastIndex,
+                dividerLeadingInset = 60.dp,
+                titleColor = if (selected) palette.vermilion else palette.inkPrimary,
+                leading = {
+                    KanaAssetImage(
+                        drawableName = emblemDrawable ?: KanaAssets.FEAT_LOOKALIKE_MIRROR,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        cornerRadius = 10.dp,
+                        fallbackLabel = if (track == StudyTrack.KANA) "あ" else track.code,
+                        modifier = Modifier.size(36.dp),
+                    )
+                },
+                trailing = {
+                    SelectionCheckCircle(selected = selected)
+                },
+                onClick = { onSelectTrack(track) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionCheckCircle(selected: Boolean) {
+    val palette = KanaThemeTokens.palette
+    val fill by animateColorAsState(
+        targetValue = if (selected) palette.vermilion else Color.Transparent,
+        animationSpec = tween(durationMillis = 160),
+        label = "trackCheckFill",
+    )
+    val rim by animateColorAsState(
+        targetValue = if (selected) palette.vermilion else palette.divider,
+        animationSpec = tween(durationMillis = 160),
+        label = "trackCheckRim",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(fill)
+            .border(width = 1.6.dp, color = rim, shape = CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = KanaIcons.Check,
+                contentDescription = "Selected",
+                tint = Color.White,
+                modifier = Modifier.size(14.dp),
+            )
         }
     }
 }

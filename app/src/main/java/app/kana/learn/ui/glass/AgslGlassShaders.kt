@@ -150,7 +150,7 @@ half4 main(float2 fragCoord) {
         float3 deepTint = uTintColor * (uIsDark > 0.5 ? 0.64 : 0.78);
         glassBody = mix(transmitted * 0.80, deepTint, 0.52) + uTintColor * (0.12 * (1.0 - t));
     } else {
-        float3 clearVeil = uIsDark > 0.5 ? float3(0.11, 0.15, 0.25) : float3(0.99, 0.985, 0.975);
+        float3 clearVeil = uIsDark > 0.5 ? float3(0.11, 0.11, 0.12) : float3(0.99, 0.985, 0.975);
         glassBody = mix(refracted, clearVeil, uIsDark > 0.5 ? 0.34 : 0.30);
     }
 

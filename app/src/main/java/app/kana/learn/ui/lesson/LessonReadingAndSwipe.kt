@@ -1,7 +1,6 @@
 package app.kana.learn.ui.lesson
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,11 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -25,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,11 +36,13 @@ import app.kana.learn.model.LessonSessionState
 import app.kana.learn.ui.components.DraggableCardSwap
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
-import app.kana.learn.ui.theme.ZenKakuFamily
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun SpeedSwipeStage(
@@ -61,10 +64,7 @@ internal fun SpeedSwipeStage(
         Text(
             text = "${session.correctCount} ok · ${session.wrongCount} miss",
             color = palette.inkSecondary,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = KanaType.footnote.tabular(),
         )
 
         DraggableCardSwap(
@@ -77,13 +77,13 @@ internal fun SpeedSwipeStage(
                 {
                     StudyPlate(
                         elevated = false,
-                        cornerRadius = 26.dp,
+                        cornerRadius = 24.dp,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = next.heroGlyph,
-                                color = palette.inkMuted.copy(alpha = 0.45f),
+                                color = palette.inkMuted.copy(alpha = 0.42f),
                                 fontFamily = glyphFont,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 112.sp,
@@ -92,14 +92,16 @@ internal fun SpeedSwipeStage(
                     }
                 }
             },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
         ) {
             StudyPlate(
-                elevated = true,
-                cornerRadius = 26.dp,
+                elevated = false,
+                cornerRadius = 24.dp,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable { peeked = !peeked },
+                    .clickable(role = Role.Button) { peeked = !peeked },
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -111,8 +113,8 @@ internal fun SpeedSwipeStage(
                         color = palette.inkPrimary,
                         fontFamily = glyphFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 124.sp,
-                        lineHeight = 132.sp,
+                        fontSize = 120.sp,
+                        lineHeight = 128.sp,
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
@@ -121,10 +123,12 @@ internal fun SpeedSwipeStage(
                         } else {
                             "Swipe right if instant, left if you paused. Tap to peek."
                         },
-                        color = if (peeked) palette.vermilion else palette.inkMuted,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = if (peeked) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = if (peeked) 24.sp else 13.sp,
+                        color = if (peeked) palette.vermilion else palette.inkSecondary,
+                        style = if (peeked) {
+                            KanaType.title2.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold)
+                        } else {
+                            KanaType.subhead
+                        },
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -142,6 +146,7 @@ internal fun ReadingPassageStage(
     val palette = KanaThemeTokens.palette
     val passage = question.passage
     var showEnglish by remember(passage?.id) { mutableStateOf(false) }
+    val innerRadius = concentricRadius(22.dp, 10.dp)
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -149,7 +154,7 @@ internal fun ReadingPassageStage(
     ) {
         if (passage != null) {
             StudyPlate(
-                elevated = true,
+                elevated = false,
                 cornerRadius = 22.dp,
                 contentPadding = PaddingValues(14.dp),
                 modifier = Modifier
@@ -160,42 +165,43 @@ internal fun ReadingPassageStage(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(
                                 text = passage.title,
                                 color = palette.inkPrimary,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.5.sp,
+                                style = KanaType.headline,
                             )
                             Text(
                                 text = passage.setting,
-                                color = palette.inkMuted,
-                                fontFamily = ZenKakuFamily,
-                                fontSize = 12.sp,
+                                color = palette.inkSecondary,
+                                style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(palette.canvasAlt)
-                                .border(1.dp, palette.studyPlateBorder, RoundedCornerShape(999.dp))
-                                .clickable { showEnglish = !showEnglish }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(CircleShape)
+                                .background(if (showEnglish) palette.indigoSoft else palette.canvasAlt)
+                                .clickable(role = Role.Button) { showEnglish = !showEnglish }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = if (showEnglish) "Hide EN" else "Show EN",
-                                color = palette.inkSecondary,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
+                                color = if (showEnglish) palette.indigo else palette.inkSecondary,
+                                style = KanaType.footnote,
                             )
                         }
                     }
@@ -207,32 +213,29 @@ internal fun ReadingPassageStage(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(palette.canvasAlt.copy(alpha = 0.65f))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                .clip(RoundedCornerShape(innerRadius))
+                                .background(palette.canvasAlt)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (!line.speaker.isNullOrBlank()) {
                                 Text(
                                     text = line.speaker,
                                     color = palette.indigo,
-                                    fontFamily = ZenMaruFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
+                                    style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
                                 )
                             }
                             FuriganaText(
                                 raw = rubyRaw,
                                 showFurigana = showFurigana,
-                                fontSize = 16.sp,
+                                fontSize = 17.sp,
                                 color = palette.inkPrimary,
                             )
                             if (showEnglish && line.en.isNotBlank()) {
                                 Text(
                                     text = line.en,
                                     color = palette.inkSecondary,
-                                    fontFamily = ZenKakuFamily,
-                                    fontSize = 12.5.sp,
+                                    style = KanaType.subhead,
                                 )
                             }
                         }
@@ -250,25 +253,19 @@ internal fun ReadingPassageStage(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = question.promptLabel,
-                    color = palette.inkMuted,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    color = palette.inkSecondary,
+                    style = KanaType.footnote,
                 )
                 Text(
                     text = question.heroGlyph,
                     color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
+                    style = KanaType.headline,
                 )
                 if (question.subPrompt.isNotBlank()) {
                     Text(
                         text = question.subPrompt,
                         color = palette.inkSecondary,
-                        fontFamily = ZenKakuFamily,
-                        fontSize = 13.5.sp,
+                        style = KanaType.subhead,
                     )
                 }
             }

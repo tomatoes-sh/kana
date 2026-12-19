@@ -21,13 +21,21 @@ data class ReviewQueueSelection(
     val newBatch: List<SrsCard>,
     val learnAhead: List<SrsCard>,
     val orderedQueue: List<SrsCard>,
+    val nextCard: SrsCard? = orderedQueue.firstOrNull(),
+    val peekCard: SrsCard? = orderedQueue.getOrNull(1),
+    val nextLearningReadyAtMs: Long? = null,
+    val learningPendingCount: Int = learnAhead.size,
 ) {
-    val nextCard: SrsCard? get() = orderedQueue.firstOrNull()
-    val peekCard: SrsCard? get() = orderedQueue.getOrNull(1)
-    val totalDue: Int get() = orderedQueue.size
+    val newCount: Int get() = newBatch.size
+    val learningCount: Int get() = dueLearning.size + learnAhead.size
+    val reviewCount: Int get() = dueReviews.size
+    val totalDue: Int get() = newCount + learningCount + reviewCount
 }
 
 object FsrsAnalytics {
+    const val LEARN_AHEAD_COOLDOWN_MS = 45_000L
+    const val REVIEWS_PER_NEW_INTERLEAVE = 4
+
     private val undoJson = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -56,6 +64,30 @@ object FsrsAnalytics {
         return runCatching { undoJson.decodeFromString<SrsCard>(logEntry.prevCardJson) }.getOrNull()
     }
 
+    fun interleaveReviewsAndNew(
+        dueReviews: List<SrsCard>,
+        newBatch: List<SrsCard>,
+        reviewsPerNew: Int = REVIEWS_PER_NEW_INTERLEAVE,
+    ): List<SrsCard> {
+        if (dueReviews.isEmpty()) return newBatch
+        if (newBatch.isEmpty()) return dueReviews
+        val stride = max(1, reviewsPerNew)
+        val out = ArrayList<SrsCard>(dueReviews.size + newBatch.size)
+        var rIdx = 0
+        var nIdx = 0
+        while (rIdx < dueReviews.size || nIdx < newBatch.size) {
+            var taken = 0
+            while (taken < stride && rIdx < dueReviews.size) {
+                out.add(dueReviews[rIdx++])
+                taken += 1
+            }
+            if (nIdx < newBatch.size) {
+                out.add(newBatch[nIdx++])
+            }
+        }
+        return out
+    }
+
     fun selectAnkiQueue(
         cards: List<SrsCard>,
         todayDayKey: String,
@@ -63,23 +95,105 @@ object FsrsAnalytics {
         introducedTodayCount: Int = 0,
         nowMs: Long = System.currentTimeMillis(),
         preset: FsrsPreset = FsrsPreset.DEFAULT,
+        lastReviewedCardId: String? = null,
+        lastReviewedAtMs: Long? = null,
+        forceLearnAhead: Boolean = false,
     ): ReviewQueueSelection {
         val active = cards.filter { !it.suspended && it.buriedUntilDay != todayDayKey }
         val isIntraday: (SrsCard) -> Boolean = {
             it.state == SrsState.LEARNING.id || it.state == SrsState.RELEARNING.id
         }
-        val dueLearning = active.filter { isIntraday(it) && it.dueAt <= nowMs }.sortedBy { it.dueAt }
-        val learnAheadCutoff = nowMs + max(0, preset.learnAheadLimitMin) * Fsrs5Engine.ONE_MINUTE_MS
-        val learnAhead = active
-            .filter { isIntraday(it) && it.dueAt > nowMs && it.dueAt <= learnAheadCutoff }
+        val dueLearning = active
+            .filter { isIntraday(it) && it.dueAt <= nowMs }
             .sortedBy { it.dueAt }
+        val pendingLearningAll = active
+            .filter { isIntraday(it) && it.dueAt > nowMs }
+            .sortedBy { it.dueAt }
+        val learnAheadCutoff = nowMs + max(0, preset.learnAheadLimitMin) * Fsrs5Engine.ONE_MINUTE_MS
+        val learnAhead = pendingLearningAll.filter { it.dueAt <= learnAheadCutoff }
         val dueReviews = active
             .filter { it.state == SrsState.REVIEW.id && it.dueAt <= nowMs }
             .sortedWith(compareByDescending<SrsCard> { it.isLeech }.thenBy { it.dueAt })
         val remainingNew = max(0, newPerDay - introducedTodayCount)
-        val newBatch = active.filter { it.state == SrsState.NEW.id }.take(remainingNew)
-        val ordered = dueLearning + dueReviews + newBatch + learnAhead
-        return ReviewQueueSelection(dueLearning, dueReviews, newBatch, learnAhead, ordered)
+        val newBatch = active
+            .filter { it.state == SrsState.NEW.id }
+            .sortedBy { it.queueOrd }
+            .take(remainingNew)
+
+        val interleaved = interleaveReviewsAndNew(dueReviews, newBatch, REVIEWS_PER_NEW_INTERLEAVE)
+        val primaryQueue = dueLearning + interleaved
+        val isWithinCooldown = lastReviewedCardId != null &&
+            lastReviewedAtMs != null &&
+            (nowMs - lastReviewedAtMs) in 0 until LEARN_AHEAD_COOLDOWN_MS
+
+        if (primaryQueue.isNotEmpty()) {
+            return ReviewQueueSelection(
+                dueLearning = dueLearning,
+                dueReviews = dueReviews,
+                newBatch = newBatch,
+                learnAhead = learnAhead,
+                orderedQueue = primaryQueue + learnAhead,
+                nextCard = primaryQueue.first(),
+                peekCard = primaryQueue.getOrNull(1),
+                nextLearningReadyAtMs = null,
+                learningPendingCount = pendingLearningAll.size,
+            )
+        }
+
+        if (learnAhead.isEmpty()) {
+            return ReviewQueueSelection(
+                dueLearning = dueLearning,
+                dueReviews = dueReviews,
+                newBatch = newBatch,
+                learnAhead = learnAhead,
+                orderedQueue = emptyList(),
+                nextCard = null,
+                peekCard = null,
+                nextLearningReadyAtMs = pendingLearningAll.firstOrNull()?.dueAt,
+                learningPendingCount = pendingLearningAll.size,
+            )
+        }
+
+        if (isWithinCooldown && !forceLearnAhead && learnAhead.first().id == lastReviewedCardId) {
+            if (learnAhead.size == 1) {
+                return ReviewQueueSelection(
+                    dueLearning = dueLearning,
+                    dueReviews = dueReviews,
+                    newBatch = newBatch,
+                    learnAhead = learnAhead,
+                    orderedQueue = emptyList(),
+                    nextCard = null,
+                    peekCard = null,
+                    nextLearningReadyAtMs = learnAhead.first().dueAt,
+                    learningPendingCount = pendingLearningAll.size,
+                )
+            }
+            val rotated = learnAhead.filter { it.id != lastReviewedCardId } +
+                learnAhead.filter { it.id == lastReviewedCardId }
+            return ReviewQueueSelection(
+                dueLearning = dueLearning,
+                dueReviews = dueReviews,
+                newBatch = newBatch,
+                learnAhead = learnAhead,
+                orderedQueue = rotated,
+                nextCard = rotated.first(),
+                peekCard = rotated.getOrNull(1),
+                nextLearningReadyAtMs = null,
+                learningPendingCount = pendingLearningAll.size,
+            )
+        }
+
+        return ReviewQueueSelection(
+            dueLearning = dueLearning,
+            dueReviews = dueReviews,
+            newBatch = newBatch,
+            learnAhead = learnAhead,
+            orderedQueue = learnAhead,
+            nextCard = learnAhead.first(),
+            peekCard = learnAhead.getOrNull(1),
+            nextLearningReadyAtMs = null,
+            learningPendingCount = pendingLearningAll.size,
+        )
     }
 
     fun computeReviewStats(

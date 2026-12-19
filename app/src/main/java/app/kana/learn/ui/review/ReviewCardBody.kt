@@ -1,7 +1,6 @@
 package app.kana.learn.ui.review
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,25 +27,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.model.CardFlag
 import app.kana.learn.model.SrsCard
+import app.kana.learn.ui.components.FlipCard3D
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.components.extractReadingFromRuby
 import app.kana.learn.ui.components.stripFuriganaTags
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.lesson.buildInlineKanjiRuby
 import app.kana.learn.ui.theme.KanaPalette
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
-import app.kana.learn.ui.theme.ZenKakuFamily
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun ReviewFlashcardPlate(
@@ -53,6 +56,8 @@ internal fun ReviewFlashcardPlate(
     isRevealed: Boolean,
     showFurigana: Boolean,
     slowMode: Boolean,
+    stageBadge: String,
+    activeQueueBucket: String,
     onTapReveal: () -> Unit,
     onPlayWordAudio: (String) -> Unit,
     onPlaySentenceAudio: (String) -> Unit,
@@ -84,80 +89,215 @@ internal fun ReviewFlashcardPlate(
     }
     val displayReading = remember(card.readingText) { extractReadingFromRuby(card.readingText) }
     val plainFront = remember(card.frontText) { stripFuriganaTags(card.frontText) }
+    val isSingleOrShort = plainFront.length <= 2
 
-    val isSingleOrShort = card.frontText.length <= 2
+    val (badgeBg, badgeFg) = remember(activeQueueBucket, palette) {
+        when (activeQueueBucket) {
+            "new" -> palette.ankiNewBlueSoft to palette.ankiNewBlue
+            "learning" -> palette.ankiLearnRedSoft to palette.ankiLearnRed
+            else -> palette.ankiReviewGreenSoft to palette.ankiReviewGreen
+        }
+    }
 
+    FlipCard3D(
+        flipped = isRevealed,
+        cornerRadius = 24.dp,
+        onClick = if (!isRevealed) onTapReveal else null,
+        modifier = modifier.fillMaxSize(),
+        front = {
+            FlashcardFrontFace(
+                card = card,
+                plainFront = plainFront,
+                isSingleOrShort = isSingleOrShort,
+                glyphFont = glyphFont,
+                flag = flag,
+                stageBadge = stageBadge,
+                badgeBg = badgeBg,
+                badgeFg = badgeFg,
+                slowMode = slowMode,
+                onPlayWordAudio = onPlayWordAudio,
+                onToggleSlow = onToggleSlow,
+            )
+        },
+        back = {
+            FlashcardBackFace(
+                card = card,
+                frontRaw = frontRaw,
+                exampleRaw = exampleRaw,
+                plainFront = plainFront,
+                displayReading = displayReading,
+                isSingleOrShort = isSingleOrShort,
+                showFurigana = showFurigana,
+                glyphFont = glyphFont,
+                flag = flag,
+                stageBadge = stageBadge,
+                badgeBg = badgeBg,
+                badgeFg = badgeFg,
+                slowMode = slowMode,
+                onPlayWordAudio = onPlayWordAudio,
+                onPlaySentenceAudio = onPlaySentenceAudio,
+                onToggleSlow = onToggleSlow,
+            )
+        },
+    )
+}
+
+@Composable
+private fun FlashcardFrontFace(
+    card: SrsCard,
+    plainFront: String,
+    isSingleOrShort: Boolean,
+    glyphFont: androidx.compose.ui.text.font.FontFamily,
+    flag: CardFlag,
+    stageBadge: String,
+    badgeBg: Color,
+    badgeFg: Color,
+    slowMode: Boolean,
+    onPlayWordAudio: (String) -> Unit,
+    onToggleSlow: () -> Unit,
+) {
+    val palette = KanaThemeTokens.palette
     StudyPlate(
-        elevated = true,
-        cornerRadius = 26.dp,
+        elevated = false,
+        cornerRadius = 24.dp,
+        borderColor = Color.Transparent,
         contentPadding = PaddingValues(0.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(enabled = !isRevealed, onClick = onTapReveal),
+        modifier = Modifier.fillMaxSize(),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle flag ribbon indicator along top-right edge when flagged
-            if (flag != CardFlag.NONE) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 22.dp)
-                        .size(width = 16.dp, height = 28.dp)
-                        .clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp))
-                        .background(flagTintColor(flag, palette)),
-                )
-            }
+            CardTopChrome(
+                stageBadge = stageBadge,
+                badgeBg = badgeBg,
+                badgeFg = badgeFg,
+                isLeech = card.isLeech,
+                flag = flag,
+                palette = palette,
+            )
 
-            // Leech tag in top-left if card has 4+ lapses
-            if (card.isLeech) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.vermilionSoft)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 56.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                // High-contrast 104sp hero kana / 48sp word with zero furigana spoiler
+                if (isSingleOrShort) {
                     Text(
-                        text = "Leech",
-                        color = palette.vermilion,
-                        fontFamily = ZenMaruFamily,
+                        text = plainFront,
+                        color = palette.inkPrimary,
+                        fontFamily = glyphFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
+                        fontSize = 104.sp,
+                        lineHeight = 114.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        text = plainFront,
+                        color = palette.inkPrimary,
+                        fontFamily = glyphFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = when {
+                            plainFront.length <= 5 -> 48.sp
+                            plainFront.length <= 10 -> 34.sp
+                            else -> 26.sp
+                        },
+                        lineHeight = when {
+                            plainFront.length <= 5 -> 58.sp
+                            plainFront.length <= 10 -> 44.sp
+                            else -> 34.sp
+                        },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                if (card.wordAudio.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    WordAudioControlsRow(
+                        slowMode = slowMode,
+                        onPlayWordAudio = { onPlayWordAudio(card.wordAudio) },
+                        onToggleSlow = onToggleSlow,
                     )
                 }
             }
+
+            Text(
+                text = "Tap card to flip",
+                color = palette.inkMuted,
+                style = KanaType.footnote,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlashcardBackFace(
+    card: SrsCard,
+    frontRaw: String,
+    exampleRaw: String,
+    plainFront: String,
+    displayReading: String,
+    isSingleOrShort: Boolean,
+    showFurigana: Boolean,
+    glyphFont: androidx.compose.ui.text.font.FontFamily,
+    flag: CardFlag,
+    stageBadge: String,
+    badgeBg: Color,
+    badgeFg: Color,
+    slowMode: Boolean,
+    onPlayWordAudio: (String) -> Unit,
+    onPlaySentenceAudio: (String) -> Unit,
+    onToggleSlow: () -> Unit,
+) {
+    val palette = KanaThemeTokens.palette
+    val innerRadius = concentricRadius(24.dp, 12.dp)
+
+    StudyPlate(
+        elevated = false,
+        cornerRadius = 24.dp,
+        borderColor = Color.Transparent,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CardTopChrome(
+                stageBadge = stageBadge,
+                badgeBg = badgeBg,
+                badgeFg = badgeFg,
+                isLeech = card.isLeech,
+                flag = flag,
+                palette = palette,
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 28.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = if (isRevealed) Arrangement.Top else Arrangement.Center,
             ) {
-                if (isRevealed) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-
-                // High-contrast hero kana/kanji/word front
+                // Textbook kanji-only ruby furigana header
                 if (isSingleOrShort && !frontRaw.contains("[")) {
                     Text(
-                        text = card.frontText,
+                        text = plainFront,
                         color = palette.inkPrimary,
                         fontFamily = glyphFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (isRevealed) 76.sp else 112.sp,
-                        lineHeight = if (isRevealed) 84.sp else 120.sp,
+                        fontSize = 68.sp,
+                        lineHeight = 76.sp,
                         textAlign = TextAlign.Center,
                     )
                 } else {
                     FuriganaText(
                         raw = frontRaw,
-                        showFurigana = showFurigana && isRevealed,
+                        showFurigana = showFurigana,
                         fontSize = when {
-                            card.frontText.length <= 4 -> if (isRevealed) 44.sp else 54.sp
-                            card.frontText.length <= 10 -> 32.sp
+                            plainFront.length <= 4 -> 42.sp
+                            plainFront.length <= 10 -> 30.sp
                             else -> 24.sp
                         },
                         color = palette.inkPrimary,
@@ -166,122 +306,89 @@ internal fun ReviewFlashcardPlate(
                     )
                 }
 
-                // Studio word audio orb + 0.75x toggle chip
                 if (card.wordAudio.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        AudioOrbButton(
-                            label = "Word",
-                            onClick = { onPlayWordAudio(card.wordAudio) },
-                        )
-                        Box(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(CircleShape)
-                                .background(if (slowMode) palette.vermilionSoft else palette.canvasAlt)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (slowMode) palette.vermilion else palette.studyPlateBorder,
-                                    shape = CircleShape,
-                                )
-                                .clickable(onClick = onToggleSlow)
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "0.75x",
-                                color = if (slowMode) palette.vermilion else palette.inkSecondary,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    WordAudioControlsRow(
+                        slowMode = slowMode,
+                        onPlayWordAudio = { onPlayWordAudio(card.wordAudio) },
+                        onToggleSlow = onToggleSlow,
+                    )
                 }
 
-                if (isRevealed) {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    HorizontalDivider(color = palette.divider)
-                    Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                Spacer(modifier = Modifier.height(16.dp))
 
-                    if (displayReading.isNotBlank() && displayReading != plainFront) {
-                        Text(
-                            text = displayReading,
-                            color = palette.indigo,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-
+                if (displayReading.isNotBlank() && displayReading != plainFront) {
                     Text(
-                        text = card.backText,
-                        color = palette.inkPrimary,
+                        text = displayReading,
+                        color = palette.ankiNewBlue,
                         fontFamily = ZenMaruFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        lineHeight = 29.sp,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
 
-                    if (card.exampleJp.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(palette.canvasAlt)
-                                .border(1.dp, palette.studyPlateBorder, RoundedCornerShape(18.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                Text(
+                    text = card.backText,
+                    color = palette.inkPrimary,
+                    style = KanaType.title2,
+                    textAlign = TextAlign.Center,
+                )
+
+                if (card.exampleJp.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(innerRadius))
+                            .background(palette.canvasAlt)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    FuriganaText(
-                                        raw = exampleRaw,
-                                        showFurigana = showFurigana,
-                                        fontSize = 16.5.sp,
-                                        color = palette.inkPrimary,
-                                    )
-                                }
-                                if (card.sentenceAudio.isNotBlank()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.indigoSoft)
-                                            .border(1.dp, palette.indigo.copy(alpha = 0.35f), CircleShape)
-                                            .clickable { onPlaySentenceAudio(card.sentenceAudio) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = KanaIcons.Speaker,
-                                            contentDescription = "Play sentence audio",
-                                            tint = palette.indigo,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            if (card.exampleEn.isNotBlank()) {
-                                Text(
-                                    text = card.exampleEn,
-                                    color = palette.inkSecondary,
-                                    fontFamily = ZenKakuFamily,
-                                    fontSize = 13.5.sp,
-                                    lineHeight = 19.sp,
+                            Box(modifier = Modifier.weight(1f)) {
+                                FuriganaText(
+                                    raw = exampleRaw,
+                                    showFurigana = showFurigana,
+                                    fontSize = 17.sp,
+                                    color = palette.inkPrimary,
                                 )
                             }
+                            if (card.sentenceAudio.isNotBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.ankiNewBlueSoft)
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClick = { onPlaySentenceAudio(card.sentenceAudio) },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = KanaIcons.Speaker,
+                                        contentDescription = "Play sentence audio",
+                                        tint = palette.ankiNewBlue,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (card.exampleEn.isNotBlank()) {
+                            Text(
+                                text = card.exampleEn,
+                                color = palette.inkSecondary,
+                                style = KanaType.subhead,
+                            )
                         }
                     }
                 }
@@ -291,42 +398,122 @@ internal fun ReviewFlashcardPlate(
 }
 
 @Composable
-private fun AudioOrbButton(
-    label: String,
-    onClick: () -> Unit,
+private fun CardTopChrome(
+    stageBadge: String,
+    badgeBg: Color,
+    badgeFg: Color,
+    isLeech: Boolean,
+    flag: CardFlag,
+    palette: KanaPalette,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 20.dp, top = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (stageBadge.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(badgeBg)
+                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = stageBadge,
+                        color = badgeFg,
+                        style = KanaType.caption1.copy(fontWeight = FontWeight.Bold).tabular(),
+                    )
+                }
+            }
+            if (isLeech) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(palette.ankiLearnRedSoft)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "Leech",
+                        color = palette.ankiLearnRed,
+                        style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
+
+        if (flag != CardFlag.NONE) {
+            Box(
+                modifier = Modifier
+                    .size(width = 16.dp, height = 26.dp)
+                    .clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp))
+                    .background(flagTintColor(flag, palette)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WordAudioControlsRow(
+    slowMode: Boolean,
+    onPlayWordAudio: () -> Unit,
+    onToggleSlow: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
     Row(
-        modifier = Modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .background(palette.vermilionSoft)
-            .border(1.dp, palette.vermilion.copy(alpha = 0.4f), CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            imageVector = KanaIcons.Speaker,
-            contentDescription = "Play $label audio",
-            tint = palette.vermilion,
-            modifier = Modifier.size(19.dp),
-        )
-        Text(
-            text = label,
-            color = palette.vermilion,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.5.sp,
-        )
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(CircleShape)
+                .background(palette.vermilionSoft)
+                .clickable(role = Role.Button, onClick = onPlayWordAudio)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(
+                imageVector = KanaIcons.Speaker,
+                contentDescription = "Play word audio",
+                tint = palette.vermilion,
+                modifier = Modifier.size(19.dp),
+            )
+            Text(
+                text = "Word",
+                color = palette.vermilion,
+                style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(CircleShape)
+                .background(if (slowMode) palette.vermilionSoft else palette.canvasAlt)
+                .clickable(role = Role.Button, onClick = onToggleSlow)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "0.75x",
+                color = if (slowMode) palette.vermilion else palette.inkSecondary,
+                style = KanaType.footnote.copy(fontWeight = FontWeight.Bold).tabular(),
+            )
+        }
     }
 }
 
 internal fun flagTintColor(flag: CardFlag, palette: KanaPalette): Color = when (flag) {
-    CardFlag.RED -> palette.vermilion
+    CardFlag.RED -> palette.ankiLearnRed
     CardFlag.ORANGE -> palette.amber
-    CardFlag.GREEN -> palette.matcha
-    CardFlag.BLUE -> palette.indigo
+    CardFlag.GREEN -> palette.ankiReviewGreen
+    CardFlag.BLUE -> palette.ankiNewBlue
     CardFlag.NONE -> palette.inkMuted.copy(alpha = 0.35f)
 }

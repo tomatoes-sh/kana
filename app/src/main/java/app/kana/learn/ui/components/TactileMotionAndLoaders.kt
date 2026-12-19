@@ -26,7 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,8 +56,10 @@ import kotlin.math.abs
 import kotlin.math.tanh
 
 /**
- * Cat 23: Tactile 3D flashcard swap container with exact 160 * tanh(dx / 160) rubber-band drag,
- * subtle perspective tilt, peeking next-card stack elevation, and quiet corner decision pills.
+ * Tactile 3D flashcard swap container with 160 * tanh(dx / 160) rubber-band drag,
+ * subtle perspective tilt, peeking next-card stack elevation (scale 0.94f, translationY 14.dp
+ * springing smoothly to 1.0f, 0.dp), semantic decision stamp pills, and programmatic
+ * button-driven fly-off arc via [programmaticSwipeSignal] (Pair of nonce to direction: -1 left, +1 right).
  */
 @Composable
 fun DraggableCardSwap(
@@ -69,6 +72,9 @@ fun DraggableCardSwap(
     onSwipeLeft: (() -> Unit)? = null,
     onSwipeRight: (() -> Unit)? = null,
     peekContent: (@Composable BoxScope.() -> Unit)? = null,
+    programmaticSwipeSignal: Pair<Int, Int>? = null,
+    programmaticStampLabel: String? = null,
+    onProgrammaticSwipeComplete: ((Int) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
@@ -77,78 +83,185 @@ fun DraggableCardSwap(
     val scope = rememberCoroutineScope()
 
     val rawDragDp = remember { Animatable(0f) }
-    var activeSwipeDir by remember { mutableFloatStateOf(0f) }
+    val flyOutProgress = remember { Animatable(0f) }
+    var flyOutDirection by remember { mutableIntStateOf(0) }
+    var flyOutStampLabel by remember { mutableStateOf<String?>(null) }
+    var isCommitting by remember { mutableStateOf(false) }
+    var lastHandledSignalNonce by remember { mutableIntStateOf(Int.MIN_VALUE) }
 
     LaunchedEffect(cardKey) {
-        activeSwipeDir = 0f
+        isCommitting = false
+        flyOutDirection = 0
+        flyOutStampLabel = null
         rawDragDp.snapTo(0f)
+        flyOutProgress.snapTo(0f)
+    }
+
+    LaunchedEffect(programmaticSwipeSignal, reduceMotion) {
+        val signal = programmaticSwipeSignal ?: return@LaunchedEffect
+        val (nonce, rawDir) = signal
+        if (rawDir == 0 || nonce == lastHandledSignalNonce || isCommitting) return@LaunchedEffect
+        lastHandledSignalNonce = nonce
+        val dir = if (rawDir < 0) -1 else 1
+
+        if (reduceMotion) {
+            if (onProgrammaticSwipeComplete != null) {
+                onProgrammaticSwipeComplete(dir)
+            } else if (dir < 0) {
+                onSwipeLeft?.invoke()
+            } else {
+                onSwipeRight?.invoke()
+            }
+            return@LaunchedEffect
+        }
+
+        isCommitting = true
+        flyOutDirection = dir
+        flyOutStampLabel = programmaticStampLabel ?: if (dir < 0) leftLabel else rightLabel
+        flyOutProgress.snapTo(0f)
+        flyOutProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.84f,
+                stiffness = 380f,
+                visibilityThreshold = 0.02f,
+            ),
+        )
+        if (onProgrammaticSwipeComplete != null) {
+            onProgrammaticSwipeComplete(dir)
+        } else if (dir < 0) {
+            onSwipeLeft?.invoke()
+        } else {
+            onSwipeRight?.invoke()
+        }
+        rawDragDp.snapTo(0f)
+        flyOutProgress.snapTo(0f)
+        flyOutDirection = 0
+        flyOutStampLabel = null
+        isCommitting = false
     }
 
     val rubberDp = (160f * tanh((rawDragDp.value / 160f).toDouble())).toFloat()
     val thresholdDp = swipeThresholdDp.value.coerceAtLeast(48f)
     val dragFraction = (abs(rubberDp) / thresholdDp).coerceIn(0f, 1f)
-    val rubberPx = with(density) { rubberDp.dp.toPx() }
-    val tiltDeg = if (reduceMotion) 0f else (rubberDp / 160f) * 7.5f
+    val flyP = flyOutProgress.value.coerceIn(0f, 1f)
+    val revealProgress = maxOf(dragFraction, flyP).coerceIn(0f, 1f)
+
+    val flyDistanceDp = 420f
+    val totalXDp = if (flyOutDirection != 0 && flyP > 0f) {
+        rubberDp + (flyOutDirection * flyDistanceDp - rubberDp) * flyP
+    } else {
+        rubberDp
+    }
+    val totalYPx = if (reduceMotion) 0f else with(density) { (26f * flyP * flyP).dp.toPx() }
+    val totalXPx = with(density) { totalXDp.dp.toPx() }
+    val tiltDeg = if (reduceMotion) {
+        0f
+    } else if (flyOutDirection != 0 && flyP > 0f) {
+        val baseTilt = (rubberDp / 160f) * 7.5f
+        val targetTilt = flyOutDirection * 14.5f
+        baseTilt + (targetTilt - baseTilt) * flyP
+    } else {
+        (rubberDp / 160f) * 7.5f
+    }
+    val cardAlpha = if (flyP > 0.62f) {
+        (1f - ((flyP - 0.62f) / 0.38f)).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        // Peeking stacked card sits cleanly visible 10dp below front card like Bencho CardSwap
+        // Peeking underlying card smoothly rises from scale = 0.94f, translationY = 14.dp -> 1.0f, 0.dp
         if (peekContent != null) {
-            val peekScaleX = 0.93f + 0.055f * dragFraction
-            val peekTopInset = ((1f - dragFraction) * 14f).dp
+            val peekScale = 0.94f + 0.06f * revealProgress
+            val peekTranslateYPx = with(density) { ((1f - revealProgress) * 14f).dp.toPx() }
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .padding(top = peekTopInset)
                     .graphicsLayer {
-                        scaleX = peekScaleX
-                        alpha = 0.80f + 0.20f * dragFraction
+                        scaleX = peekScale
+                        scaleY = peekScale
+                        translationY = peekTranslateYPx
+                        alpha = 0.82f + 0.18f * revealProgress
                     },
                 content = peekContent,
             )
         }
 
         // Front interactive card
-        val dragModifier = if (enabled && !reduceMotion && (onSwipeLeft != null || onSwipeRight != null)) {
+        val dragModifier = if (enabled && !reduceMotion && !isCommitting && (onSwipeLeft != null || onSwipeRight != null)) {
             Modifier.pointerInput(cardKey, enabled) {
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { _, dragAmountPx ->
+                        if (isCommitting) return@detectHorizontalDragGestures
                         val deltaDp = dragAmountPx / density.density
                         scope.launch {
-                            val next = rawDragDp.value + deltaDp
-                            rawDragDp.snapTo(next)
-                            activeSwipeDir = next
+                            rawDragDp.snapTo(rawDragDp.value + deltaDp)
                         }
                     },
                     onDragEnd = {
+                        if (isCommitting) return@detectHorizontalDragGestures
                         val currentRubber = (160f * tanh((rawDragDp.value / 160f).toDouble())).toFloat()
                         when {
                             currentRubber <= -thresholdDp && onSwipeLeft != null -> {
                                 scope.launch {
-                                    rawDragDp.animateTo(-420f, tween(durationMillis = 150))
+                                    isCommitting = true
+                                    flyOutDirection = -1
+                                    flyOutStampLabel = leftLabel
+                                    flyOutProgress.snapTo(0f)
+                                    flyOutProgress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.84f,
+                                            stiffness = 380f,
+                                            visibilityThreshold = 0.02f,
+                                        ),
+                                    )
                                     onSwipeLeft()
                                     rawDragDp.snapTo(0f)
+                                    flyOutProgress.snapTo(0f)
+                                    flyOutDirection = 0
+                                    flyOutStampLabel = null
+                                    isCommitting = false
                                 }
                             }
                             currentRubber >= thresholdDp && onSwipeRight != null -> {
                                 scope.launch {
-                                    rawDragDp.animateTo(420f, tween(durationMillis = 150))
+                                    isCommitting = true
+                                    flyOutDirection = 1
+                                    flyOutStampLabel = rightLabel
+                                    flyOutProgress.snapTo(0f)
+                                    flyOutProgress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.84f,
+                                            stiffness = 380f,
+                                            visibilityThreshold = 0.02f,
+                                        ),
+                                    )
                                     onSwipeRight()
                                     rawDragDp.snapTo(0f)
+                                    flyOutProgress.snapTo(0f)
+                                    flyOutDirection = 0
+                                    flyOutStampLabel = null
+                                    isCommitting = false
                                 }
                             }
                             else -> {
                                 scope.launch {
                                     rawDragDp.animateTo(
                                         targetValue = 0f,
-                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                                        animationSpec = KanaSprings.smooth,
                                     )
                                 }
                             }
                         }
                     },
                     onDragCancel = {
-                        scope.launch {
-                            rawDragDp.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 460f))
+                        if (!isCommitting) {
+                            scope.launch {
+                                rawDragDp.animateTo(0f, KanaSprings.smooth)
+                            }
                         }
                     },
                 )
@@ -160,27 +273,47 @@ fun DraggableCardSwap(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = if (peekContent != null) 12.dp else 0.dp)
+                .padding(bottom = if (peekContent != null) 14.dp else 0.dp)
                 .then(dragModifier)
                 .graphicsLayer {
-                    translationX = rubberPx
+                    translationX = totalXPx
+                    translationY = totalYPx
                     rotationZ = tiltDeg
+                    alpha = cardAlpha
                     cameraDistance = 16f * density.density
                 },
         ) {
             content()
 
-            // Quiet semantic corner pills during drag
-            if (dragFraction > 0.14f) {
-                val swipingRight = rubberDp > 0f
-                val pillColor = if (swipingRight) palette.matcha else palette.vermilion
-                val pillBg = if (swipingRight) palette.matchaSoft else palette.vermilionSoft
-                val pillText = if (swipingRight) rightLabel else leftLabel
+            // Semantic decision stamp pill during live drag or programmatic fly-off
+            val showStamp = (dragFraction > 0.14f) || (flyOutDirection != 0 && flyP > 0.03f)
+            if (showStamp) {
+                val swipingRight = if (flyOutDirection != 0) flyOutDirection > 0 else rubberDp > 0f
+                val pillText = flyOutStampLabel ?: if (swipingRight) rightLabel else leftLabel
+                val isHardStamp = pillText.contains("Hard", ignoreCase = true)
+                val isEasyStamp = pillText.contains("Easy", ignoreCase = true)
+                val pillColor = when {
+                    isHardStamp -> palette.amber
+                    isEasyStamp -> palette.ankiNewBlue
+                    swipingRight -> palette.ankiReviewGreen
+                    else -> palette.ankiLearnRed
+                }
+                val pillBg = when {
+                    isHardStamp -> palette.amberSoft
+                    isEasyStamp -> palette.ankiNewBlueSoft
+                    swipingRight -> palette.ankiReviewGreenSoft
+                    else -> palette.ankiLearnRedSoft
+                }
+                val pillAlpha = if (flyOutDirection != 0 && flyP > 0.03f) {
+                    (flyP * 3.5f).coerceIn(0f, 1f)
+                } else {
+                    ((dragFraction - 0.14f) / 0.65f).coerceIn(0f, 1f)
+                }
                 Box(
                     modifier = Modifier
                         .align(if (swipingRight) Alignment.TopStart else Alignment.TopEnd)
                         .padding(14.dp)
-                        .alpha(((dragFraction - 0.14f) / 0.65f).coerceIn(0f, 1f))
+                        .alpha(pillAlpha)
                         .clip(RoundedCornerShape(999.dp))
                         .background(pillBg)
                         .border(1.25.dp, pillColor, RoundedCornerShape(999.dp))
@@ -191,7 +324,7 @@ fun DraggableCardSwap(
                         color = pillColor,
                         fontFamily = ZenMaruFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -200,7 +333,7 @@ fun DraggableCardSwap(
 }
 
 /**
- * Cat 22: Playful bouncing mochi + calligraphic ink brush arc Canvas loader.
+ * Playful bouncing mochi + calligraphic ink brush arc Canvas loader.
  */
 @Composable
 fun MochiInkLoader(
@@ -297,7 +430,7 @@ fun MochiInkLoader(
 }
 
 /**
- * Cat 22: Warm sunlit washi / lantern slate shimmer skeleton plate for .apkg deck import.
+ * Borderless tonal shimmer skeleton plate for .apkg deck import and async placeholders.
  */
 @Composable
 fun WarmShimmerPlate(
@@ -325,7 +458,7 @@ fun WarmShimmerPlate(
     }
 
     val base = palette.canvasAlt
-    val highlight = if (palette.isDark) Color(0xFF28324B) else Color(0xFFFFFCF7)
+    val highlight = if (palette.isDark) palette.elevatedL3 else Color.White
     val shape = RoundedCornerShape(cornerRadius)
 
     Box(
@@ -333,7 +466,6 @@ fun WarmShimmerPlate(
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .border(1.dp, palette.studyPlateBorder, shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(base, highlight, base),

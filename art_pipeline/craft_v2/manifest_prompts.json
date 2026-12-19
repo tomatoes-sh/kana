@@ -1,0 +1,431 @@
+{
+  "style_anchor_scene": "Warm tactile Japanese craft studio miniature diorama photography mixed with refined editorial gouache warmth, natural cedar hinoki wood, matte Arita porcelain, handmade washi paper, urushi lacquer, brushed antique brass, soft natural studio lighting, crisp micro-textures, calm uncluttered composition. STRICTLY ZERO animals, ZERO characters, ZERO human figures, ZERO furries, ZERO garbled text or random letters.",
+  "style_anchor_emblem_white": "Single standalone sculpted tactile miniature Japanese craft artifact, 3/4 front orthographic studio product photography, rich authentic physical materials (grained hinoki wood, glazed ceramic, hammered antique brass, kintsugi gold lacquer, folded washi), crisp softbox studio lighting, centered floating cleanly with generous 18% margin on a completely flat solid uniform pure white #FFFFFF background. STRICTLY ZERO cast floor shadow, ZERO ground plane, ZERO circular coin frame unless specified, ZERO animals, ZERO characters, ZERO garbled text.",
+  "style_anchor_emblem_gray": "Single standalone sculpted tactile miniature Japanese craft artifact, 3/4 front orthographic studio product photography, rich authentic physical materials (matte ivory porcelain, grained paulownia wood, celadon glaze, kintsugi 24k gold lacquer), crisp softbox studio lighting with clean distinct outer silhouette, centered floating cleanly with generous 18% margin on a completely flat solid uniform neutral mid-gray #808080 background. STRICTLY ZERO cast floor shadow, ZERO ground plane, ZERO animals, ZERO characters, ZERO garbled text.",
+  "assets": [
+    {
+      "name": "ill_hero_morning",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [960, 540],
+      "prompt": "Sunlit hinoki cedar wood study desk beside a glowing shoji paper window casting soft warm morning sunbeams across the table. On the desk sits a steaming celadon ceramic cup of green matcha tea on a wooden coaster, a neat paulownia wooden flashcard tray holding blank cream study cards, and an open handmade washi grid notebook marked with a single clean vermilion circular hanko seal impression in the corner. Warm morning editorial craft miniature photography, serene, spacious, zero animals, zero people, zero written letters or garbled text."
+    },
+    {
+      "name": "ill_hero_afternoon",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [960, 540],
+      "prompt": "Warm golden afternoon sunlight streaming across a sunlit tatami and cedar study table with a soft Japanese maple leaf shadow falling across the wood. Centered is an open clothbound Japanese pocket reader with clean cream pages and a slender brushed brass bookmark, beside three tactile carved hinoki wood block tiles and a small ceramic teacup. Calm warm editorial studio craft photography, crisp textures, zero animals, zero people, zero garbled text."
+    },
+    {
+      "name": "ill_hero_evening",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [960, 540],
+      "prompt": "Cozy evening Japanese study desk illuminated by the warm amber glow of a miniature wooden washi-paper andon desk lamp against a deep indigo twilight shoji window. On the dark cedar tabletop rests a carved black slate sumi inkstone (suzuri) with glossy black ink, a bamboo calligraphy brush resting on a celadon porcelain brush rest, and a tidy stack of cream vocabulary flashcards tied with red twine. Rich atmospheric warm-amber and deep-indigo craft studio photography, zero animals, zero people, zero garbled text."
+    },
+    {
+      "name": "banner_ch_conbini",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile handcrafted miniature architectural diorama of a cozy Japanese neighborhood corner convenience store (conbini) on a beveled limestone plinth against a clean soft cobalt-blue studio backdrop. Warm glowing interior shelves visible through clean glass windows, terracotta-and-teal striped awning, green drink vending machine, wooden utility pole, small potted plants, and a parked silver commuter bicycle on the sidewalk. Crisp studio miniature clay and wood photography, strictly zero animals, zero penguins, zero characters, zero garbled signage text."
+    },
+    {
+      "name": "banner_ch_bookshop",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile handcrafted miniature cutaway diorama of a quiet Jinbocho secondhand Japanese cedar bookshop corner on a beveled walnut wood base against a clean cobalt-blue studio backdrop. Floor-to-ceiling warm cedar bookshelves packed with colorful clothbound books, wooden rolling library ladder, glowing antique brass pendant lamp hanging over a neat wooden reading table with an open book, brass desk lamp, steaming ceramic teacup, and tidy stacks of books on the plank floor. Crisp studio miniature wood photography, strictly zero animals, zero crows, zero characters, zero garbled text."
+    },
+    {
+      "name": "ill_unlock_katakana",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile miniature Japanese craft scene on a warm beveled hinoki wood plinth against a clean rich indigo-blue studio backdrop: a hand-lacquered vermilion wooden Torii gate flanked by sculpted glazed porcelain script tiles, two folded ivory-and-gold origami cranes, and delicate floating blush sakura petals catching warm morning studio light. Zero animals, zero characters, zero garbled text."
+    },
+    {
+      "name": "ill_unlock_cross",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile miniature Japanese garden diorama on a beveled wood base against a calm sage-green studio backdrop: a curved lacquered vermilion arched drum bridge (taikobashi) spanning a tranquil translucent celadon stream, linking two mossy stone banks with carved stone lanterns and miniature red maple saplings. Crisp handcrafted miniature photography, zero animals, zero characters."
+    },
+    {
+      "name": "ill_unlock_n4",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile miniature Japanese commuter station diorama on a rounded cedar wood plinth against a clean sky-blue studio backdrop: a sleek cream-and-green Japanese local commuter train gliding beside a clean wooden platform with a blooming cherry blossom tree, ceramic platform bench, and classic hanging station lantern. Crisp handcrafted miniature photography, zero animals, zero characters, zero garbled text."
+    },
+    {
+      "name": "ill_unlock_n3",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile miniature traditional Japanese cedar study alcove diorama on a smooth wooden plinth against a warm terracotta-coral studio backdrop: tall dark cedar bookshelves lined with clothbound volumes, a low lacquered reading table, miniature red autumn maple bonsai in a celadon ceramic tray, warm brass reading lamp, and cast-iron kyusu teapot. Zero animals, zero characters, zero garbled text."
+    },
+    {
+      "name": "ill_unlock_n2",
+      "batch": "A",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [880, 495],
+      "prompt": "Tactile miniature Kyoto evening courtyard diorama on a beveled hinoki wooden plinth against a deep indigo-slate studio backdrop: a finely crafted vermilion five-story wooden pagoda beside a warm glowing carved stone lantern, a dark indigo noren doorway curtain, and three folded white-and-gold origami cranes arranged on raked white gravel. Zero animals, zero characters, zero garbled text."
+    },
+    {
+      "name": "ill_onboard_1_lookalike",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile Japanese craft studio still life on a pale hinoki wood display tray against a clean rich cobalt-blue studio backdrop: two thick glazed ivory ceramic tiles standing side by side at a gentle angle, with a small polished brass jeweler loupe resting in front. The left porcelain tile is hand-painted with a single bold vermilion closed-loop calligraphy swirl stroke; the right porcelain tile is hand-painted with a single bold indigo open sweeping arc stroke (abstract pure brushstroke contrast, strictly zero text or random characters, zero animals)."
+    },
+    {
+      "name": "ill_onboard_2_shuffle",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile Japanese craft studio photograph against a warm coral-terracotta studio backdrop: a carved paulownia wooden grid tray resting below while twelve thick rounded square maple-wood and glazed porcelain flashcard tiles in warm cream, vermilion, celadon green, and indigo float and scatter dynamically outward in crisp mid-air fan motion, showing playful non-sequential shuffling. Crisp micro-textures, strictly zero written letters or garbled text, zero animals."
+    },
+    {
+      "name": "ill_onboard_3_journey",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile miniature Kyoto hillside craft diorama on a rounded cedar plinth against a serene morning sky-blue studio backdrop: mossy natural stone stepping stones climbing steadily uphill through three staggered hand-lacquered vermilion wooden Torii gates toward layered misty green cedar hills and a distant golden hilltop lantern. Crisp handcrafted miniature photography, strictly zero animals, zero people."
+    },
+    {
+      "name": "ill_empty_reviews",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Peaceful miniature Japanese tatami desk still life against a calm twilight slate-blue studio backdrop: a neatly closed dovetailed paulownia wooden flashcard box resting beside a steaming handmade celadon stoneware cup of green matcha tea and a neatly folded linen tea cloth bathed in gentle warm window light. Calm caught-up study mood, zero animals, zero characters."
+    },
+    {
+      "name": "ill_empty_search",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile miniature wooden Japanese index cabinet drawer pulled gently open on a pale cedar tabletop against a calm sage-green studio backdrop, showing tidy cream handmade paper divider tabs inside and a small brushed-brass magnifying loupe resting neatly beside the drawer. Clean studio lighting, zero animals, zero garbled text."
+    },
+    {
+      "name": "ill_empty_heatmap",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile miniature crafted wooden Go board grid resting on a smooth hinoki wood surface against a calm warm slate-indigo studio backdrop, accompanied by a turned cedar bowl of smooth matte black and white river stones and a neatly rolled cream washi calligraphy scroll tied with a silk cord. Serene uncluttered studio craft photography, zero animals."
+    },
+    {
+      "name": "ill_spot_lookalike",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile studio craft still life on a hinoki cedar tray against a rich cobalt-blue studio backdrop: a small polished brass inspection loupe angled above two contrasting handmade porcelain ceramic tiles (one brushed with a tight vermilion curved knot stroke, one with a sweeping indigo tail stroke) beside two smooth ceramic glaze pebbles. Crisp macro craft photography, zero garbled text, zero animals."
+    },
+    {
+      "name": "ill_spot_leech",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Handcrafted Japanese kintsugi stoneware tea bowl (deep matte charcoal-indigo ceramic) artfully repaired with luminous gleaming 24k pure gold urushi lacquer seams running organically across the bowl, resting on a pale carved hinoki wooden stand beside a tiny lacquer brush against a warm ochre-amber studio backdrop. Symbolizes repairing mistakes into lasting strength. Museum-grade studio macro craft photography, zero animals, zero text."
+    },
+    {
+      "name": "ill_spot_guidebook",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile miniature open clothbound Japanese field guidebook resting on a pale cedar desk against a calm sage-green studio backdrop, featuring crisp textured cream pages with two woven silk ribbon bookmarks in vermilion and indigo, a slim brushed brass fountain pen, and a small celadon porcelain ink rest. Warm studio photography, zero animals, zero garbled text."
+    },
+    {
+      "name": "ill_err_apkg",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile Japanese craft still life on a pale wood surface against a calm muted slate-blue studio backdrop: a deep indigo dyed furoshiki linen cloth bundle loosely untied beside a small wooden flashcard parcel and a clean blank cream kraft luggage tag on cotton twine. Gentle calm craft aesthetic, zero animals, zero garbled text."
+    },
+    {
+      "name": "ill_err_storage",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile Japanese craft still life against a warm ochre-gold studio backdrop: a handcrafted dovetailed cedar wooden archive crate neatly filled to the brim with pastel linen-bound card boxes in cream, sage, indigo, and vermilion stacked tidily. Crisp miniature photography, zero animals, zero garbled text."
+    },
+    {
+      "name": "ill_err_empty_deck",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "4:3",
+      "target_size": [640, 480],
+      "prompt": "Tactile Japanese craft still life against a clean cobalt-blue studio backdrop: a handcrafted vermilion-trimmed paulownia wooden flashcard box tilted gently open revealing smooth clean empty cedar wood inside, with a single fresh green Japanese maple leaf floating lightly just above the open box. Crisp studio photography, zero animals, zero text."
+    },
+    {
+      "name": "ill_celebrate_koko",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [960, 540],
+      "prompt": "Joyful warm Japanese studio craft celebration on a sunlit washi cream-and-warm-gold backdrop: a turned hinoki wood hanko stamp resting beside a crisp fresh vermilion circular cinnabar ink seal impression on thick handmade paper, accompanied by a gleaming folded metallic-gold washi origami crane (tsuru), delicate floating pink sakura petals, and tiny shimmering gold leaf flakes suspended in warm studio sunlight. Joyful refined celebratory craft photography, strictly zero animals, zero koalas, zero penguins, zero garbled text."
+    },
+    {
+      "name": "ill_celebrate_cast",
+      "batch": "B",
+      "mode": "full_bleed",
+      "aspect": "16:9",
+      "target_size": [960, 540],
+      "prompt": "Tactile handcrafted glossy vermilion-red Takasaki Daruma doll sculpted in papier-mache lacquer with BOTH bold sumi-black round pupils fully painted in and gleaming gold-leaf crane-and-turtle brow brushwork, standing proudly on a beveled cedar plinth surrounded by delicate folded gold origami stars and floating blush sakura petals against a warm sunlit alabaster-amber studio backdrop. Refined joyful celebration photography, strictly zero animals, zero garbled text."
+    },
+    {
+      "name": "ic3d_feat_kanji_block",
+      "batch": "C",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted carved hinoki woodblock printing stamp paired closely with a small round brass-rimmed vermilion cinnabar ink pad overlapping slightly in front, thick beveled natural cedar wood grain with carved geometric vermilion seal motif on the stamp face. 3/4 orthographic studio product photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO ground plane, ZERO garbled text, ZERO animals."
+    },
+    {
+      "name": "ic3d_feat_grammar_bridge",
+      "batch": "C",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted miniature lacquered vermilion Japanese curved arch drum bridge (taikobashi) with brushed brass post finials resting atop a compact smooth rounded celadon-blue porcelain water base. 3/4 studio product photography, warm directional light, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO ground plane, ZERO animals."
+    },
+    {
+      "name": "ic3d_feat_speed_bell",
+      "batch": "C",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted heirloom brushed antique brass mechanical pocket stopwatch with a warm cream enamel clock face, clean minimal navy tick marks (no digits), bold crimson-vermilion stopwatch needle, twin top brass pushers and crown bow loop. Crisp studio product macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO ground plane, ZERO garbled numbers."
+    },
+    {
+      "name": "ic3d_feat_deck_box",
+      "batch": "C",
+      "mode": "rgba_gray",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted dovetailed warm honey paulownia wood (kiri) flashcard index box with a small inlaid brass nameplate on the front, packed with crisp cream study cards and three distinct colored index divider tabs sticking cleanly out the top in cobalt blue, vermilion red, and jade green. 3/4 studio product photography, floating cleanly centered with 18% margin on a completely flat solid uniform neutral mid-gray #808080 background, ZERO cast floor shadow, ZERO ground plane, ZERO garbled text."
+    },
+    {
+      "name": "ic3d_feat_lookalike_mirror",
+      "batch": "C",
+      "mode": "rgba_gray",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted artistic Japanese kintsugi porcelain twin-tile emblem: two thick rounded-square glazed ceramic tiles angled slightly toward each other (left tile deep indigo ceramic, right tile soft celadon ceramic) seamlessly fused down the middle with a gleaming organic 24k gold kintsugi lacquer seam and subtle brush-loop texture. Studio product macro photography, floating cleanly centered with 18% margin on a completely flat solid uniform neutral mid-gray #808080 background, ZERO cast floor shadow, ZERO ground plane, ZERO garbled text."
+    },
+    {
+      "name": "ic3d_feat_audio_bell",
+      "batch": "C",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone hammered antique brass Japanese suzu shrine rattle bell with fine hand-hammered dimpled metal patina, central raised ridge band, dark mouth slit, and a braided vermilion-red and gold silk cord loop with tiny twin tassels knotted cleanly at the top. Crisp studio product photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO ground plane."
+    },
+    {
+      "name": "ic_launcher_foreground",
+      "batch": "C",
+      "mode": "launcher_rgba",
+      "aspect": "1:1",
+      "target_size": [432, 432],
+      "prompt": "Single standalone tactile app icon emblem: a thick gently chamfered rounded-square matte warm-ivory Japanese porcelain tile with a subtle fine kintsugi gold corner accent, centered with a richly textured hand-stamped vermilion-red circular Japanese hanko seal disc containing clean bold warm-ivory hiragana かな (ka and na) crisply embossed inside the red circle. Straight-on frontal studio product photography with soft overhead light and rich ceramic depth, centered floating cleanly with 22% margin on a completely flat solid uniform neutral mid-gray #808080 background. STRICTLY ZERO animals, ZERO penguins, ZERO koalas, ZERO cast floor shadow, ZERO ground plane."
+    },
+    {
+      "name": "badge3d_first_hanko",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese cylindrical hinoki cedar hanko personal seal stamp with a brushed brass ferrule resting upright beside a round dark-lacquered vermilion cinnabar ink cushion stamped with a crisp vermilion seal glow. Rich physical wood and lacquer studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO brass coin ring frame, ZERO garbled text."
+    },
+    {
+      "name": "badge3d_streak_3",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese ceramic incense burner (koro) in matte charcoal stoneware cradling a luminous sculpted translucent amber-vermilion glass hearth ember flame glowing warmly from within. Rich artisan glass and stoneware studio photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO brass coin ring frame."
+    },
+    {
+      "name": "badge3d_streak_7",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted traditional Japanese chochin pleated paper festival lantern glowing warmly from inside with vermilion-red and warm amber washi pleats, matte black urushi lacquered top and bottom rims, brass hanging bail, and a short vermilion silk tassel underneath. Crisp artisan craft studio photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO garbled text."
+    },
+    {
+      "name": "badge3d_lookalike_sniper",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese artisan brushed-brass folding pocket jeweler loupe with a turned dark walnut handle resting neatly across twin miniature glazed porcelain tiles (one cobalt indigo, one vermilion red) with a crisp crystal glass lens sheen. Studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO garbled text."
+    },
+    {
+      "name": "badge3d_sub_2s",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted heirloom Japanese miniature sand hourglass timer with turned dark rosewood and brushed antique brass end-caps, three slender brass pillars, and clear hand-blown glass bulbs with luminous golden sand pouring swiftly in a crisp stream. Studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_leech_tamer",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted Japanese kintsugi tea cup (yunomi) thrown in deep matte indigo-charcoal stoneware and artfully mended along organic fracture lines with gleaming 24k pure gold urushi lacquer seams. Museum-grade studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_hiragana_gate",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted miniature Japanese vermilion-lacquered cedar Torii shrine gate with dark granite stone base pedestals, sweeping black-capped upper lintel (kasagi), and a small antique brass center plaque (no text). Crisp artisan woodcraft studio photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_katakana_clear",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone crisply folded Japanese origami crane (orizuru) crafted from richly textured handmade vermilion-red yuzen washi paper accented with delicate metallic gold leaf flecks along its gracefully spread wings. Crisp studio macro photography showing real paper fiber folds, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_mature_100",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted Japanese pentagonal cedar wooden shrine votive plaque (ema) with warm beveled hinoki wood grain, delicate hand-painted gold pine-branch and red rising sun motif (no text), and a braided crimson-and-ivory silk hanging cord loop knotted cleanly at the top. Crisp artisan craft studio photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_n5_finisher",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese cloisonne enamel and carved cedar wakaba young-leaf emblem (classic two-tone emerald green and warm golden-ochre chevron leaf shield) edged in fine brushed antique brass trim with tactile curved bevels. Studio product macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_n4_n3_finisher",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese autumn momiji maple leaf craft keepsake crafted in deep crimson-vermilion cloisonne urushi lacquer with delicate raised 24k gold-leaf veins and a subtle curved brass stem. Rich artisan jewelry studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "badge3d_n2_finisher",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted traditional Japanese temari embroidered silk thread ball richly wound in deep indigo aizome silk with crisp geometric chrysanthemum star patterns stitched in vermilion red, warm ivory, and gleaming metallic gold thread. Tactile textile studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l0_seed",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese carved natural walnut and raw cedar wood acorn seed pod with fine crosshatched wooden cap resting snugly in a tiny matte unglazed terracotta stoneware dish. Tactile woodcraft macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l1_sprout",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted miniature hand-thrown warm terracotta stoneware bonsai pot holding a fresh twin-leaf glazed celadon-jade porcelain young sprout with crisp natural ceramic sheen. Tactile pottery studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l2_wood",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted thick octagonal Japanese Hakone yosegi-zaiku wood marquetry token crafted from warm hinoki cedar, dark walnut, and cherry wood inlaid in a crisp concentric geometric diamond pattern with a tiny satin brass center square. Studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l3_ceramic",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted round Japanese Arita porcelain medallion with a deep cobalt-indigo glazed outer rim, warm ivory stoneware inner face, and a sculpted five-petal celadon-and-cobalt plum blossom (ume) in clean raised ceramic relief. Tactile pottery macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l4_gold",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone handcrafted thick circular Japanese obsidian-indigo urushi lacquer token artfully fractured and fused together with bold gleaming 24k pure gold kintsugi veins and a hammered brushed-gold rim bevel. Museum craft macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_l5_jade",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted heirloom Japanese emerald-jade magatama curved comma jewel carved from translucent polished deep imperial green jadeite with subtle luminous internal depth and a fine braided antique gold-silk cord loop threaded cleanly through its eyelet. Studio jewelry macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow."
+    },
+    {
+      "name": "rank3d_track_n5",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese ceramic and brass emblem of a vibrant emerald-green and warm sunlit-gold wakaba young-leaf chevron badge crafted with deep beveled enamel facets and brushed antique brass trim. Crisp artisan studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO text."
+    },
+    {
+      "name": "rank3d_track_n4",
+      "batch": "D",
+      "mode": "rgba_gray",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese cloisonne enamel crest of snow-capped indigo Mount Fuji rising cleanly in front of a glowing brushed antique-brass rising sun disk, framed neatly at the base with stylized celadon cloud curls. Tactile metalwork studio macro photography, floating cleanly centered with 18% margin on a completely flat solid uniform neutral mid-gray #808080 background, ZERO cast floor shadow, ZERO text."
+    },
+    {
+      "name": "rank3d_track_n3",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese lacquered bronze and vermilion-crimson enamel autumn maple leaf (momiji) crest with finely chiseled burnished gold leaf veins and subtle organic curve. Tactile artisan metalwork macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO text."
+    },
+    {
+      "name": "rank3d_track_n2",
+      "batch": "D",
+      "mode": "rgba_white",
+      "aspect": "1:1",
+      "target_size": [256, 256],
+      "prompt": "Single standalone sculpted Japanese circular cloisonne emblem depicting a sweeping deep indigo aizome curling ocean wave accented with tiny ivory porcelain sea-foam pearls inside a hammered brushed antique-gold circular rim. Crisp artisan enamel studio macro photography, floating cleanly centered with 18% white margin on a completely flat solid uniform pure white #FFFFFF background, ZERO cast floor shadow, ZERO text."
+    }
+  ]
+}

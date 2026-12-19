@@ -98,35 +98,27 @@ object Fsrs5Engine {
 
     private fun computeHardStepDelayMin(steps: List<Int>, stepIndex: Int): Double = when {
         steps.isEmpty() -> 0.0
-        stepIndex == 0 && steps.size > 1 -> (steps[0] + steps[1]) / 2.0
+        stepIndex == 0 && steps.size > 1 -> ((steps[0] + steps[1]) / 2.0).roundToInt().toDouble()
         steps.size == 1 -> steps[0] * 1.5
         else -> steps[min(stepIndex, steps.lastIndex)].toDouble()
     }
 
-    private fun computeNextFsrsMemory(
+    private fun computeReviewRecallMemory(
         card: SrsCard,
         grade: SrsGrade,
         nowMs: Long,
         preset: FsrsPreset,
     ): FsrsMemoryState {
-        val isFirst = card.state == SrsState.NEW.id && card.fsrs.stability <= 0.0
-        if (isFirst) {
-            val s = initStability(grade)
-            val d = initDifficulty(grade)
-            val scheduled = nextIntervalFromStability(s, preset.desiredRetention, preset.maximumIntervalDays)
-            return card.fsrs.copy(stability = s, difficulty = d, elapsedDays = 0.0, scheduledDays = scheduled.toDouble())
-        }
         val prev = card.fsrs
         val lastAt = card.lastReviewAt ?: nowMs
         val elapsedDays = max(0.0, (nowMs - lastAt).toDouble() / ONE_DAY_MS)
         val d = nextDifficulty(prev.difficulty, grade)
-        val prevS = if (prev.stability > 0.0) prev.stability else FSRS5_DEFAULT_WEIGHTS[0]
+        val prevS = if (prev.stability > 0.0) prev.stability else initStability(SrsGrade.GOOD)
         val s = if (elapsedDays < 1.0) {
             sameDayStability(prevS, grade)
         } else {
             val r = forgettingCurve(elapsedDays, prevS)
-            if (grade == SrsGrade.AGAIN) nextForgetStability(prev.difficulty, prevS, r)
-            else nextRecallStability(prev.difficulty, prevS, r, grade)
+            nextRecallStability(prev.difficulty, prevS, r, grade)
         }
         val scheduled = nextIntervalFromStability(s, preset.desiredRetention, preset.maximumIntervalDays)
         return prev.copy(stability = s, difficulty = d, elapsedDays = elapsedDays, scheduledDays = scheduled.toDouble())
@@ -145,9 +137,9 @@ object Fsrs5Engine {
         seed: Long,
     ): Pair<Int, FsrsMemoryState> {
         val maxIvl = max(1, preset.maximumIntervalDays)
-        val hardMem = computeNextFsrsMemory(card, SrsGrade.HARD, nowMs, preset)
-        val goodMem = computeNextFsrsMemory(card, SrsGrade.GOOD, nowMs, preset)
-        val easyMem = computeNextFsrsMemory(card, SrsGrade.EASY, nowMs, preset)
+        val hardMem = computeReviewRecallMemory(card, SrsGrade.HARD, nowMs, preset)
+        val goodMem = computeReviewRecallMemory(card, SrsGrade.GOOD, nowMs, preset)
+        val easyMem = computeReviewRecallMemory(card, SrsGrade.EASY, nowMs, preset)
 
         val hardRaw = hardMem.scheduledDays.roundToInt().coerceIn(1, maxIvl)
         val goodRaw = max(goodMem.scheduledDays.roundToInt(), if (hardRaw < maxIvl) hardRaw + 1 else hardRaw).coerceIn(1, maxIvl)
@@ -171,11 +163,18 @@ object Fsrs5Engine {
         grade: SrsGrade,
         nowMs: Long = System.currentTimeMillis(),
         preset: FsrsPreset = FsrsPreset.DEFAULT,
+        todayDayKey: String? = null,
     ): SrsCard {
         val maxIvl = max(1, preset.maximumIntervalDays)
         val minLapse = max(1, preset.minimumLapseIntervalDays)
         val currentStep = max(0, card.fsrs.stepIndex)
         val seed = Fsrs5Math.hashFuzzSeed("${card.id}:${card.fsrs.reps}:${card.fsrs.lapses}:${card.fsrs.scheduledDays.roundToInt()}")
+
+        val nextIntroducedDay = if (card.state == SrsState.NEW.id && card.introducedDay == null) {
+            todayDayKey ?: MasteryEngine.getLocalDayKey(nowMs)
+        } else {
+            card.introducedDay
+        }
 
         var nextState = card.state
         var reps = card.fsrs.reps
@@ -186,64 +185,273 @@ object Fsrs5Engine {
         val dueAt: Long
 
         when (card.state) {
-            SrsState.NEW.id, SrsState.LEARNING.id, SrsState.RELEARNING.id -> {
-                val isRelearning = card.state == SrsState.RELEARNING.id
-                nextMem = computeNextFsrsMemory(card, grade, nowMs, preset)
-                val steps = if (isRelearning) preset.relearningStepsMin else preset.learningStepsMin
-                val stayState = if (isRelearning) SrsState.RELEARNING.id else SrsState.LEARNING.id
+            SrsState.NEW.id -> {
+                val steps = preset.learningStepsMin
+                val s0 = initStability(grade)
+                val d0 = initDifficulty(grade)
+                nextMem = card.fsrs.copy(stability = s0, difficulty = d0, elapsedDays = 0.0, scheduledDays = 0.0)
                 when (grade) {
-                    SrsGrade.AGAIN -> {
-                        if (isRelearning) lapses += 1
-                        nextState = stayState
+                    SrsGrade.AGAIN -> if (steps.isNotEmpty()) {
+                        nextState = SrsState.LEARNING.id
                         stepIndex = 0
-                        if (!isRelearning) scheduledDays = 0.0
-                        dueAt = nowMs + (steps.firstOrNull() ?: if (isRelearning) 10 else 1) * ONE_MINUTE_MS
-                    }
-                    SrsGrade.HARD -> if (steps.isEmpty()) {
+                        scheduledDays = 0.0
+                        dueAt = nowMs + steps[0] * ONE_MINUTE_MS
+                    } else {
                         nextState = SrsState.REVIEW.id
                         stepIndex = 0
-                        reps = max(1, reps + 1)
-                        val baseDays = if (isRelearning) max(minLapse, nextMem.scheduledDays.roundToInt()) else nextMem.scheduledDays.roundToInt()
-                        val days = finalizeDays(baseDays, preset, seed)
+                        reps = 1
+                        val days = finalizeDays(1, preset, seed)
                         scheduledDays = days.toDouble()
                         dueAt = nowMs + days * ONE_DAY_MS
+                    }
+
+                    SrsGrade.HARD -> if (steps.isNotEmpty()) {
+                        nextState = SrsState.LEARNING.id
+                        stepIndex = 0
+                        scheduledDays = 0.0
+                        dueAt = nowMs + (computeHardStepDelayMin(steps, 0) * ONE_MINUTE_MS).roundToLong()
                     } else {
-                        nextState = stayState
-                        if (!isRelearning) scheduledDays = 0.0
-                        dueAt = nowMs + (computeHardStepDelayMin(steps, currentStep) * ONE_MINUTE_MS).roundToLong()
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = 1
+                        val days = finalizeDays(nextIntervalFromStability(s0, preset.desiredRetention, maxIvl), preset, seed)
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
                     }
-                    SrsGrade.GOOD -> {
-                        val nextStep = currentStep + 1
-                        if (nextStep < steps.size) {
-                            nextState = stayState
-                            stepIndex = nextStep
-                            if (!isRelearning) scheduledDays = 0.0
-                            dueAt = nowMs + steps[nextStep] * ONE_MINUTE_MS
-                        } else {
-                            nextState = SrsState.REVIEW.id
-                            stepIndex = 0
-                            reps = max(1, reps + 1)
-                            val baseDays = if (isRelearning) max(minLapse, nextMem.scheduledDays.roundToInt()) else nextMem.scheduledDays.roundToInt()
-                            val days = finalizeDays(baseDays, preset, seed)
-                            scheduledDays = days.toDouble()
-                            dueAt = nowMs + days * ONE_DAY_MS
-                        }
+
+                    SrsGrade.GOOD -> if (steps.size > 1) {
+                        nextState = SrsState.LEARNING.id
+                        stepIndex = 1
+                        scheduledDays = 0.0
+                        dueAt = nowMs + steps[1] * ONE_MINUTE_MS
+                    } else {
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = 1
+                        val days = finalizeDays(max(1, nextIntervalFromStability(s0, preset.desiredRetention, maxIvl)), preset, seed)
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
                     }
+
                     SrsGrade.EASY -> {
                         nextState = SrsState.REVIEW.id
                         stepIndex = 0
-                        reps = max(1, reps + 1)
-                        val baseDays = if (isRelearning) max(minLapse + 1, nextMem.scheduledDays.roundToInt()) else nextMem.scheduledDays.roundToInt()
-                        val days = finalizeDays(baseDays, preset, seed)
+                        reps = 1
+                        val easyIvl = nextIntervalFromStability(s0, preset.desiredRetention, maxIvl)
+                        val days = max(4, finalizeDays(easyIvl, preset, seed)).coerceAtMost(maxIvl)
                         scheduledDays = days.toDouble()
                         dueAt = nowMs + days * ONE_DAY_MS
                     }
                 }
             }
+
+            SrsState.LEARNING.id -> {
+                val steps = preset.learningStepsMin
+                val prevS = if (card.fsrs.stability > 0.0) card.fsrs.stability else initStability(SrsGrade.GOOD)
+                val prevD = card.fsrs.difficulty
+                val elapsedDays = card.lastReviewAt?.let { max(0.0, (nowMs - it).toDouble() / ONE_DAY_MS) } ?: 0.0
+                val hadAgainInLearning = prevS <= initStability(SrsGrade.AGAIN) + 0.5
+                val goodGradDays = if (hadAgainInLearning) {
+                    1
+                } else {
+                    finalizeDays(
+                        max(1, nextIntervalFromStability(max(prevS, initStability(SrsGrade.GOOD)), preset.desiredRetention, maxIvl)),
+                        preset,
+                        seed,
+                    )
+                }
+
+                when (grade) {
+                    SrsGrade.AGAIN -> {
+                        nextState = SrsState.LEARNING.id
+                        stepIndex = 0
+                        scheduledDays = 0.0
+                        nextMem = card.fsrs.copy(
+                            stability = initStability(SrsGrade.AGAIN),
+                            difficulty = nextDifficulty(prevD, SrsGrade.AGAIN),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = 0.0,
+                        )
+                        dueAt = nowMs + (steps.firstOrNull() ?: 1) * ONE_MINUTE_MS
+                    }
+
+                    SrsGrade.HARD -> if (steps.isEmpty()) {
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = max(1, reps + 1)
+                        val gradS = if (hadAgainInLearning) max(prevS, 1.0) else max(prevS, initStability(SrsGrade.HARD))
+                        val days = finalizeDays(max(1, nextIntervalFromStability(gradS, preset.desiredRetention, maxIvl)), preset, seed)
+                        nextMem = card.fsrs.copy(
+                            stability = gradS,
+                            difficulty = nextDifficulty(prevD, SrsGrade.HARD),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = days.toDouble(),
+                        )
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
+                    } else {
+                        nextState = SrsState.LEARNING.id
+                        stepIndex = currentStep
+                        scheduledDays = 0.0
+                        nextMem = card.fsrs.copy(
+                            stability = prevS,
+                            difficulty = nextDifficulty(prevD, SrsGrade.HARD),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = 0.0,
+                        )
+                        dueAt = nowMs + (computeHardStepDelayMin(steps, currentStep) * ONE_MINUTE_MS).roundToLong()
+                    }
+
+                    SrsGrade.GOOD -> {
+                        val nextStep = currentStep + 1
+                        if (nextStep < steps.size) {
+                            nextState = SrsState.LEARNING.id
+                            stepIndex = nextStep
+                            scheduledDays = 0.0
+                            nextMem = card.fsrs.copy(
+                                stability = prevS,
+                                difficulty = nextDifficulty(prevD, SrsGrade.GOOD),
+                                elapsedDays = elapsedDays,
+                                scheduledDays = 0.0,
+                            )
+                            dueAt = nowMs + steps[nextStep] * ONE_MINUTE_MS
+                        } else {
+                            nextState = SrsState.REVIEW.id
+                            stepIndex = 0
+                            reps = max(1, reps + 1)
+                            val gradS = if (hadAgainInLearning) max(prevS, 1.0) else max(prevS, initStability(SrsGrade.GOOD))
+                            nextMem = card.fsrs.copy(
+                                stability = gradS,
+                                difficulty = nextDifficulty(prevD, SrsGrade.GOOD),
+                                elapsedDays = elapsedDays,
+                                scheduledDays = goodGradDays.toDouble(),
+                            )
+                            scheduledDays = goodGradDays.toDouble()
+                            dueAt = nowMs + goodGradDays * ONE_DAY_MS
+                        }
+                    }
+
+                    SrsGrade.EASY -> {
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = max(1, reps + 1)
+                        val easyS = max(prevS, initStability(SrsGrade.EASY))
+                        val easyIvl = max(4, nextIntervalFromStability(easyS, preset.desiredRetention, maxIvl))
+                        val days = max(goodGradDays + 1, finalizeDays(easyIvl, preset, seed)).coerceIn(1, maxIvl)
+                        nextMem = card.fsrs.copy(
+                            stability = easyS,
+                            difficulty = nextDifficulty(prevD, SrsGrade.EASY),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = days.toDouble(),
+                        )
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
+                    }
+                }
+            }
+
+            SrsState.RELEARNING.id -> {
+                val steps = preset.relearningStepsMin
+                val prevMem = card.fsrs
+                val elapsedDays = card.lastReviewAt?.let { max(0.0, (nowMs - it).toDouble() / ONE_DAY_MS) } ?: 0.0
+                val storedTarget = max(minLapse, prevMem.scheduledDays.roundToInt()).coerceIn(minLapse, maxIvl)
+
+                when (grade) {
+                    SrsGrade.AGAIN -> {
+                        nextState = SrsState.RELEARNING.id
+                        stepIndex = 0
+                        scheduledDays = storedTarget.toDouble()
+                        nextMem = prevMem.copy(
+                            difficulty = nextDifficulty(prevMem.difficulty, SrsGrade.AGAIN),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = storedTarget.toDouble(),
+                        )
+                        dueAt = nowMs + (steps.firstOrNull() ?: 10) * ONE_MINUTE_MS
+                    }
+
+                    SrsGrade.HARD -> if (steps.isEmpty()) {
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = max(1, reps + 1)
+                        val days = finalizeDays(storedTarget, preset, seed)
+                        nextMem = prevMem.copy(
+                            difficulty = nextDifficulty(prevMem.difficulty, SrsGrade.HARD),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = days.toDouble(),
+                        )
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
+                    } else {
+                        nextState = SrsState.RELEARNING.id
+                        stepIndex = currentStep
+                        scheduledDays = storedTarget.toDouble()
+                        nextMem = prevMem.copy(
+                            difficulty = nextDifficulty(prevMem.difficulty, SrsGrade.HARD),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = storedTarget.toDouble(),
+                        )
+                        dueAt = nowMs + (computeHardStepDelayMin(steps, currentStep) * ONE_MINUTE_MS).roundToLong()
+                    }
+
+                    SrsGrade.GOOD -> {
+                        val nextStep = currentStep + 1
+                        if (nextStep < steps.size) {
+                            nextState = SrsState.RELEARNING.id
+                            stepIndex = nextStep
+                            scheduledDays = storedTarget.toDouble()
+                            nextMem = prevMem.copy(
+                                elapsedDays = elapsedDays,
+                                scheduledDays = storedTarget.toDouble(),
+                            )
+                            dueAt = nowMs + steps[nextStep] * ONE_MINUTE_MS
+                        } else {
+                            nextState = SrsState.REVIEW.id
+                            stepIndex = 0
+                            reps = max(1, reps + 1)
+                            val days = finalizeDays(storedTarget, preset, seed)
+                            nextMem = prevMem.copy(
+                                elapsedDays = elapsedDays,
+                                scheduledDays = days.toDouble(),
+                            )
+                            scheduledDays = days.toDouble()
+                            dueAt = nowMs + days * ONE_DAY_MS
+                        }
+                    }
+
+                    SrsGrade.EASY -> {
+                        nextState = SrsState.REVIEW.id
+                        stepIndex = 0
+                        reps = max(1, reps + 1)
+                        val goodDays = finalizeDays(storedTarget, preset, seed)
+                        val easyBase = max(prevMem.scheduledDays.roundToInt() + 1, minLapse + 1)
+                        val days = max(goodDays + 1, finalizeDays(easyBase, preset, seed)).coerceIn(1, maxIvl)
+                        nextMem = prevMem.copy(
+                            difficulty = nextDifficulty(prevMem.difficulty, SrsGrade.EASY),
+                            elapsedDays = elapsedDays,
+                            scheduledDays = days.toDouble(),
+                        )
+                        scheduledDays = days.toDouble()
+                        dueAt = nowMs + days * ONE_DAY_MS
+                    }
+                }
+            }
+
             else -> if (grade == SrsGrade.AGAIN) {
                 lapses += 1
-                nextMem = computeNextFsrsMemory(card, SrsGrade.AGAIN, nowMs, preset)
-                val target = nextMem.scheduledDays.roundToInt().coerceIn(minLapse, maxIvl)
+                val prevS = if (card.fsrs.stability > 0.0) card.fsrs.stability else initStability(SrsGrade.GOOD)
+                val prevD = card.fsrs.difficulty
+                val lastAt = card.lastReviewAt ?: nowMs
+                val elapsedDays = max(0.0, (nowMs - lastAt).toDouble() / ONE_DAY_MS)
+                val r = forgettingCurve(elapsedDays, prevS)
+                val sForget = nextForgetStability(prevD, prevS, r)
+                val dNew = nextDifficulty(prevD, SrsGrade.AGAIN)
+                val target = nextIntervalFromStability(sForget, preset.desiredRetention, maxIvl).coerceIn(minLapse, maxIvl)
+                nextMem = card.fsrs.copy(
+                    stability = sForget,
+                    difficulty = dNew,
+                    elapsedDays = elapsedDays,
+                    scheduledDays = target.toDouble(),
+                )
                 if (preset.relearningStepsMin.isNotEmpty()) {
                     nextState = SrsState.RELEARNING.id
                     stepIndex = 0
@@ -273,7 +481,80 @@ object Fsrs5Engine {
             dueAt = dueAt,
             lastReviewAt = nowMs,
             isLeech = lapses >= preset.leechThreshold,
+            introducedDay = nextIntroducedDay,
         )
+    }
+
+    fun formatCardStageBadge(
+        card: SrsCard,
+        nowMs: Long = System.currentTimeMillis(),
+        preset: FsrsPreset = FsrsPreset.DEFAULT,
+    ): String = when (card.state) {
+        SrsState.NEW.id -> {
+            val total = max(1, preset.learningStepsMin.size)
+            "New \u00B7 Step 1 of $total"
+        }
+        SrsState.LEARNING.id -> {
+            val total = max(1, preset.learningStepsMin.size)
+            val step = (card.fsrs.stepIndex + 1).coerceIn(1, total)
+            "Learning \u00B7 Step $step of $total"
+        }
+        SrsState.RELEARNING.id -> {
+            if (preset.relearningStepsMin.size > 1) {
+                val total = preset.relearningStepsMin.size
+                val step = (card.fsrs.stepIndex + 1).coerceIn(1, total)
+                "Relearning \u00B7 Step $step of $total"
+            } else {
+                "Relearning \u00B7 Lapse"
+            }
+        }
+        else -> {
+            val pct = (computeCurrentRetrievability(card, nowMs) * 100.0).roundToInt().coerceIn(1, 100)
+            "Review \u00B7 $pct% recall"
+        }
+    }
+
+    fun gradeActionSubtitles(
+        card: SrsCard,
+        preset: FsrsPreset = FsrsPreset.DEFAULT,
+    ): Map<SrsGrade, String> = when (card.state) {
+        SrsState.NEW.id -> mapOf(
+            SrsGrade.AGAIN to "Reset",
+            SrsGrade.HARD to "Hold step",
+            SrsGrade.GOOD to if (preset.learningStepsMin.size > 1) "Step 2" else "Graduate",
+            SrsGrade.EASY to "Graduate",
+        )
+        SrsState.LEARNING.id -> {
+            val nextStep = max(0, card.fsrs.stepIndex) + 1
+            mapOf(
+                SrsGrade.AGAIN to "Reset",
+                SrsGrade.HARD to "Hold step",
+                SrsGrade.GOOD to if (nextStep < preset.learningStepsMin.size) "Step ${nextStep + 1}" else "Graduate",
+                SrsGrade.EASY to "Graduate",
+            )
+        }
+        SrsState.RELEARNING.id -> {
+            val nextStep = max(0, card.fsrs.stepIndex) + 1
+            mapOf(
+                SrsGrade.AGAIN to "Reset",
+                SrsGrade.HARD to "Hold step",
+                SrsGrade.GOOD to if (nextStep < preset.relearningStepsMin.size) "Step ${nextStep + 1}" else "Graduate",
+                SrsGrade.EASY to "Graduate",
+            )
+        }
+        else -> mapOf(
+            SrsGrade.AGAIN to "Relearn",
+            SrsGrade.HARD to "Closer",
+            SrsGrade.GOOD to "Target 90%",
+            SrsGrade.EASY to "Boost",
+        )
+    }
+
+    fun activeQueueBucket(card: SrsCard?, learningPendingCount: Int = 0): String = when (card?.state) {
+        SrsState.NEW.id -> "new"
+        SrsState.LEARNING.id, SrsState.RELEARNING.id -> "learning"
+        SrsState.REVIEW.id -> "review"
+        else -> if (learningPendingCount > 0) "learning" else "new"
     }
 
     fun formatIntervalDuration(diffMs: Long): String {
@@ -311,7 +592,20 @@ object Fsrs5Engine {
         introducedTodayCount: Int = 0,
         nowMs: Long = System.currentTimeMillis(),
         preset: FsrsPreset = FsrsPreset.DEFAULT,
-    ): ReviewQueueSelection = FsrsAnalytics.selectAnkiQueue(cards, todayDayKey, newPerDay, introducedTodayCount, nowMs, preset)
+        lastReviewedCardId: String? = null,
+        lastReviewedAtMs: Long? = null,
+        forceLearnAhead: Boolean = false,
+    ): ReviewQueueSelection = FsrsAnalytics.selectAnkiQueue(
+        cards = cards,
+        todayDayKey = todayDayKey,
+        newPerDay = newPerDay,
+        introducedTodayCount = introducedTodayCount,
+        nowMs = nowMs,
+        preset = preset,
+        lastReviewedCardId = lastReviewedCardId,
+        lastReviewedAtMs = lastReviewedAtMs,
+        forceLearnAhead = forceLearnAhead,
+    )
 
     fun computeReviewStats(
         cards: List<SrsCard>,

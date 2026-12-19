@@ -271,6 +271,9 @@ object BackupAndApkgImporter {
                             exampleEn = exampleEn,
                             wordAudio = audio1?.let { "apkg_media/$deckId/${ApkgParserHelpers.sanitizeMediaFilename(it)}" } ?: "",
                             sentenceAudio = audio2?.let { "apkg_media/$deckId/${ApkgParserHelpers.sanitizeMediaFilename(it)}" } ?: "",
+                            noteId = "note_${deckId}_$nid",
+                            cardOrd = 0,
+                            queueOrd = cards.size,
                         ),
                     )
                 }

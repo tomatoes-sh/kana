@@ -1,14 +1,12 @@
 package app.kana.learn.ui.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +15,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,11 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.JlptTrackMeta
-import app.kana.learn.model.KanaAssets
 import app.kana.learn.model.StudyTrack
 import app.kana.learn.ui.components.KanaWordmark
 import app.kana.learn.ui.components.SpringKeycap
@@ -47,8 +44,7 @@ import app.kana.learn.ui.components.WashiPattern
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 
 @Composable
 fun OnboardingScreen(
@@ -57,6 +53,7 @@ fun OnboardingScreen(
     onStartDiagnostic: () -> Unit,
     onSelectTrackDirect: (StudyTrack) -> Unit,
     onPlayAudio: (String) -> Unit,
+    onPaintDarumaEye: (String, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
@@ -73,104 +70,102 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 10.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                // Brand mark + live studio audio preview pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    KanaWordmark(compact = true, showSubtitle = false)
+                    LiquidGlassHeaderPill(
+                        onClick = { onPlayAudio("こんにちは") },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     ) {
-                        KanaWordmark(compact = false, showSubtitle = false)
-                        LiquidGlassHeaderPill(
-                            onClick = { onPlayAudio("こんにちは") },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = KanaIcons.Speaker,
-                                contentDescription = "Play studio greeting audio",
-                                tint = palette.vermilion,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "こんにちは",
-                                color = palette.inkPrimary,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Read real Japanese without wall posters or cramming.",
-                        color = palette.inkSecondary,
-                        fontFamily = ZenKakuFamily,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    )
-                }
-
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(ONBOARDING_PROMISES, key = { it.drawableName }) { spec ->
-                        OnboardingPromiseCard(spec = spec)
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "Pick where to begin",
-                        color = palette.inkPrimary,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                    )
-
-                    OnboardingTrackRow(
-                        title = "Start with Kana",
-                        countsLine = "208 kana · 2-min placement check",
-                        badgeText = "あ",
-                        emblemDrawable = KanaAssets.FEAT_LOOKALIKE_MIRROR,
-                        selected = selectedTrack == StudyTrack.KANA,
-                        onClick = { selectedTrack = StudyTrack.KANA },
-                    )
-
-                    listOf(StudyTrack.N5, StudyTrack.N4, StudyTrack.N3, StudyTrack.N2).forEach { track ->
-                        val meta = trackByLevel[track.code]
-                        val kanjiCount = kanjiCountByLevel[track.code] ?: meta?.kanjiCount ?: 0
-                        val grammarCount = meta?.grammarCount ?: 0
-                        val coreCount = meta?.coreWordCount ?: 0
-                        val countsLine = buildString {
-                            append("$kanjiCount kanji")
-                            if (grammarCount > 0) append(" · $grammarCount grammar")
-                            if (coreCount > 0) append(" · $coreCount core")
-                        }
-                        OnboardingTrackRow(
-                            title = "Jump to ${track.label}",
-                            countsLine = countsLine,
-                            badgeText = track.code,
-                            emblemDrawable = KanaAssets.TRACK_EMBLEMS[track.code],
-                            selected = selectedTrack == track,
-                            onClick = { selectedTrack = track },
+                        Icon(
+                            imageVector = KanaIcons.Speaker,
+                            contentDescription = "Play Japanese greeting audio",
+                            tint = palette.vermilion,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Text(
+                            text = "こんにちは",
+                            color = palette.inkPrimary,
+                            style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
                         )
                     }
+                }
+
+                // Left-aligned 34.sp Apple HIG Large Title
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Read Japanese at sight speed",
+                        color = palette.inkPrimary,
+                        style = KanaType.largeTitle,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = "Live stroke anatomy, studio recordings, and FSRS-5 review from Kana through JLPT N2.",
+                        color = palette.inkSecondary,
+                        style = KanaType.subhead,
+                    )
+                }
+
+                // Live animated ぬ vs め stroke comparison right on Onboarding
+                OnboardingLookalikeShowcaseCard()
+
+                // 3 crisp left-aligned Apple Music style feature rows
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ONBOARDING_FEATURES.forEachIndexed { idx, spec ->
+                        OnboardingFeatureRow(spec = spec, index = idx)
+                    }
+                }
+
+                // Goal Daruma eye-painting vow + .insetGrouped 5-track commitment selector
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Set your study vow",
+                        color = palette.inkPrimary,
+                        style = KanaType.title2,
+                        modifier = Modifier.semantics { heading() },
+                    )
+
+                    OnboardingDarumaVowCard(selectedTrack = selectedTrack)
+
+                    OnboardingTrackSelectorGroup(
+                        selectedTrack = selectedTrack,
+                        trackByLevel = trackByLevel,
+                        kanjiCountByLevel = kanjiCountByLevel,
+                        onSelectTrack = { track ->
+                            selectedTrack = track
+                            onPaintDarumaEye(track.code, 1)
+                        },
+                    )
                 }
             }
 
             OnboardingBottomDock(
                 selectedTrack = selectedTrack,
-                onStartDiagnostic = onStartDiagnostic,
-                onSelectTrackDirect = onSelectTrackDirect,
+                onPrimaryAction = {
+                    onPaintDarumaEye(selectedTrack.code, 1)
+                    if (selectedTrack == StudyTrack.KANA) {
+                        onStartDiagnostic()
+                    } else {
+                        onSelectTrackDirect(selectedTrack)
+                    }
+                },
+                onSecondaryAction = {
+                    onPaintDarumaEye(selectedTrack.code, 1)
+                    if (selectedTrack == StudyTrack.KANA) {
+                        onSelectTrackDirect(StudyTrack.KANA)
+                    } else {
+                        onStartDiagnostic()
+                    }
+                },
             )
         }
     }
@@ -179,73 +174,70 @@ fun OnboardingScreen(
 @Composable
 private fun OnboardingBottomDock(
     selectedTrack: StudyTrack,
-    onStartDiagnostic: () -> Unit,
-    onSelectTrackDirect: (StudyTrack) -> Unit,
+    onPrimaryAction: () -> Unit,
+    onSecondaryAction: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val primaryLabel = if (selectedTrack == StudyTrack.KANA) {
+        "Run 2-min kana check"
+    } else {
+        "Start ${selectedTrack.label}"
+    }
+    val secondaryLabel = if (selectedTrack == StudyTrack.KANA) {
+        "Start straight on Path"
+    } else {
+        "Run 2-min kana check"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(palette.canvas)
-            .border(width = 1.dp, color = palette.divider)
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .navigationBarsPadding(),
     ) {
-        val primaryLabel = if (selectedTrack == StudyTrack.KANA) {
-            "Start 2-min kana check"
-        } else {
-            "Start ${selectedTrack.label}"
-        }
-        SpringKeycap(
-            onClick = {
-                if (selectedTrack == StudyTrack.KANA) {
-                    onStartDiagnostic()
-                } else {
-                    onSelectTrackDirect(selectedTrack)
-                }
-            },
-            containerColor = palette.vermilion,
-            contentColor = Color.White,
-            borderColor = palette.vermilion,
-            cornerRadius = 18.dp,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = primaryLabel,
-                color = Color.White,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.5.sp,
-            )
-        }
+            SpringKeycap(
+                onClick = onPrimaryAction,
+                containerColor = palette.vermilion,
+                contentColor = Color.White,
+                borderColor = Color.Transparent,
+                cornerRadius = 999.dp,
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                Text(
+                    text = primaryLabel,
+                    color = Color.White,
+                    style = KanaType.headline,
+                )
+            }
 
-        if (selectedTrack == StudyTrack.KANA) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .clickable(
                         role = Role.Button,
-                        onClick = { onSelectTrackDirect(StudyTrack.KANA) },
+                        onClick = onSecondaryAction,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Brand new to kana? Begin at Hiragana Unit 1",
-                    color = palette.inkSecondary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
+                    text = secondaryLabel,
+                    color = palette.vermilion,
+                    style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
                 )
             }
-        } else {
-            Spacer(modifier = Modifier.height(2.dp))
         }
     }
 }

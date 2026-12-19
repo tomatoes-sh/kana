@@ -2,10 +2,9 @@ package app.kana.learn.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,44 +64,48 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Cat 23: Solid porcelain (#FFFFFF) / Kyoto slate (#1A2030) high-contrast (>= 10:1) study surface.
- * Kana, kanji, and reading prose sit here, never on translucent glass.
+ * Computes Apple HIG concentric corner radius (r_inner = outer - inset, floored at 8.dp)
+ * so nested cards, media tiles, and pills share arc centers with their parent container.
+ */
+fun concentricRadius(outer: Dp, inset: Dp): Dp = (outer - inset).coerceAtLeast(8.dp)
+
+/**
+ * Borderless tonal study surface (#FFFFFF on #F4F1EA in Light; #1C1C1E / #2C2C2E on #000000 in Dark).
+ * Separates hierarchy through true iOS tonal elevation rather than card-in-card borders or heavy shadows.
+ * Kana, kanji, and reading prose sit here, never on translucent Liquid Glass.
  */
 @Composable
 fun StudyPlate(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
-    borderColor: Color? = null,
-    cornerRadius: Dp = 22.dp,
+    borderColor: Color? = Color.Transparent,
+    cornerRadius: Dp = 20.dp,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
     val shape = RoundedCornerShape(cornerRadius)
     val fill = if (elevated) palette.studyPlateElevated else palette.studyPlate
-    val stroke = borderColor ?: palette.studyPlateBorder
-    val shadowColor = if (palette.isDark) Color(0x6602050D) else Color(0x18171A21)
+    val stroke = borderColor ?: Color.Transparent
+    val borderMod = if (stroke != Color.Transparent && stroke.alpha > 0f) {
+        Modifier.border(width = 1.dp, color = stroke, shape = shape)
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (elevated) 6.dp else 2.dp,
-                shape = shape,
-                ambientColor = shadowColor,
-                spotColor = shadowColor,
-                clip = false,
-            )
             .clip(shape)
             .background(fill)
-            .border(width = 1.dp, color = stroke, shape = shape)
+            .then(borderMod)
             .padding(contentPadding),
         content = content,
     )
 }
 
 /**
- * Cat 23: Bencho tactile spring keycap with 0.96f press compression, >= 48dp touch target,
- * and crisp Spring(stiffness = 480f, dampingRatio = 0.72f) response.
+ * Tactile spring keycap with 0.96f press compression, >= 48dp touch target,
+ * and interruptible KanaSprings.snappy physics (opacity-only feedback under Reduce Motion).
  */
 @Composable
 fun SpringKeycap(
@@ -123,24 +126,30 @@ fun SpringKeycap(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled && !reduceMotion) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        animationSpec = KanaSprings.snappy,
         label = "keycapScale",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && enabled && reduceMotion) 0.84f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "keycapAlpha",
     )
     val lipHeight by animateDpAsState(
         targetValue = if (pressed && enabled) 0.5.dp else 3.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        animationSpec = KanaSprings.snappyOrFade(reduceMotion),
         label = "keycapLip",
     )
 
     val shape = RoundedCornerShape(cornerRadius)
     val effectiveFill = if (enabled) containerColor else containerColor.copy(alpha = 0.50f)
     val effectiveBorder = if (enabled) borderColor else borderColor.copy(alpha = 0.40f)
+    val drawBorder = effectiveBorder != Color.Transparent && effectiveBorder.alpha > 0f
     val extrusionColor = lerp(
         effectiveFill,
-        if (palette.isDark) Color(0xFF06080F) else Color(0xFF171A21),
-        if (palette.isDark) 0.42f else 0.24f,
+        if (palette.isDark) Color(0xFF000000) else Color(0xFF14161C),
+        if (palette.isDark) 0.46f else 0.20f,
     )
-    val topSpecular = Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.34f)
+    val topSpecular = Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.34f)
 
     Box(
         modifier = modifier
@@ -148,6 +157,7 @@ fun SpringKeycap(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = pressAlpha
             }
             .clip(shape)
             .drawBehind {
@@ -177,14 +187,15 @@ fun SpringKeycap(
                     end = Offset((size.width - rimInset).coerceAtLeast(rimInset), strokePx),
                     strokeWidth = strokePx,
                 )
-                // Crisp outer face border
-                drawRoundRect(
-                    color = effectiveBorder,
-                    topLeft = Offset(half, half),
-                    size = Size((size.width - strokePx).coerceAtLeast(1f), (faceH - strokePx).coerceAtLeast(1f)),
-                    cornerRadius = cr,
-                    style = Stroke(width = strokePx),
-                )
+                if (drawBorder) {
+                    drawRoundRect(
+                        color = effectiveBorder,
+                        topLeft = Offset(half, half),
+                        size = Size((size.width - strokePx).coerceAtLeast(1f), (faceH - strokePx).coerceAtLeast(1f)),
+                        cornerRadius = cr,
+                        style = Stroke(width = strokePx),
+                    )
+                }
             }
             .clickable(
                 enabled = enabled,
@@ -207,7 +218,7 @@ fun SpringKeycap(
 }
 
 /**
- * Cat 23: Liquid crystal tactile toggle switch with spring sliding thumb and >= 48dp touch height.
+ * Tactile iOS-proportioned toggle switch with spring sliding thumb and >= 48dp touch target.
  */
 @Composable
 fun LiquidToggle(
@@ -215,21 +226,20 @@ fun LiquidToggle(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    activeColor: Color? = null,
 ) {
     val palette = KanaThemeTokens.palette
     val reduceMotion = LocalReduceMotion.current
+    val resolvedActive = activeColor ?: palette.vermilion
 
     val trackColor by animateColorAsState(
-        targetValue = if (checked) palette.vermilion else palette.wakeUnlit,
+        targetValue = if (checked) resolvedActive else palette.wakeUnlit,
+        animationSpec = tween(durationMillis = 180),
         label = "toggleTrack",
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 24.dp else 3.dp,
-        animationSpec = if (reduceMotion) {
-            spring(stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = 0.68f, stiffness = 500f)
-        },
+        targetValue = if (checked) 23.dp else 2.5.dp,
+        animationSpec = KanaSprings.snappyOrFade(reduceMotion),
         label = "toggleThumb",
     )
 
@@ -247,27 +257,26 @@ fun LiquidToggle(
     ) {
         Box(
             modifier = Modifier
-                .size(width = 52.dp, height = 30.dp)
+                .size(width = 51.dp, height = 31.dp)
                 .clip(CircleShape)
-                .background(trackColor.copy(alpha = if (enabled) 1f else 0.45f))
-                .border(1.dp, palette.inkPrimary.copy(alpha = 0.12f), CircleShape),
+                .background(trackColor.copy(alpha = if (enabled) 1f else 0.45f)),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(
                 modifier = Modifier
                     .offset(x = thumbOffset)
-                    .size(24.dp)
-                    .shadow(3.dp, CircleShape)
+                    .size(26.dp)
+                    .shadow(if (palette.isDark) 1.dp else 2.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color.White, CircleShape),
+                    .background(Color.White),
             )
         }
     }
 }
 
 /**
- * Cat 23: Bencho slide-to-confirm rail with spring thumb physics and firm confirmation lock.
+ * Slide-to-confirm rail with interactive spring thumb physics, firm confirmation lock,
+ * and tap-accessible fallback under Reduce Motion.
  */
 @Composable
 fun SlideToConfirm(
@@ -278,6 +287,7 @@ fun SlideToConfirm(
     accentColor: Color? = null,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = LocalReduceMotion.current
     val accent = accentColor ?: palette.vermilion
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -298,8 +308,21 @@ fun SlideToConfirm(
             .height(54.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (confirmed) accent else palette.canvasAlt)
-            .border(1.25.dp, if (confirmed) accent else accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-            .onSizeChanged { trackWidthPx = it.width.toFloat() },
+            .border(1.dp, if (confirmed) accent else accent.copy(alpha = 0.32f), RoundedCornerShape(999.dp))
+            .onSizeChanged { trackWidthPx = it.width.toFloat() }
+            .then(
+                if (reduceMotion && !confirmed) {
+                    Modifier.clickable(role = Role.Button) {
+                        confirmed = true
+                        scope.launch {
+                            dragX.snapTo(maxDragPx)
+                            onConfirm()
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (!confirmed && ratio > 0.01f) {
@@ -317,7 +340,7 @@ fun SlideToConfirm(
             color = if (confirmed) Color.White else accent,
             fontFamily = ZenMaruFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(start = if (confirmed) 0.dp else 28.dp),
@@ -328,11 +351,11 @@ fun SlideToConfirm(
                 .padding(horizontal = 4.dp)
                 .offset { IntOffset(dragX.value.roundToInt(), 0) }
                 .size(thumbSizeDp)
-                .shadow(4.dp, CircleShape)
+                .shadow(if (palette.isDark) 2.dp else 4.dp, CircleShape)
                 .clip(CircleShape)
                 .background(if (confirmed) Color.White else accent)
-                .pointerInput(confirmed, maxDragPx) {
-                    if (confirmed) return@pointerInput
+                .pointerInput(confirmed, maxDragPx, reduceMotion) {
+                    if (confirmed || reduceMotion) return@pointerInput
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { _, delta ->
                             val next = (dragX.value + delta).coerceIn(0f, maxDragPx)
@@ -342,18 +365,18 @@ fun SlideToConfirm(
                             if (dragX.value >= maxDragPx * 0.84f) {
                                 confirmed = true
                                 scope.launch {
-                                    dragX.animateTo(maxDragPx, spring(dampingRatio = 0.72f, stiffness = 480f))
+                                    dragX.animateTo(maxDragPx, KanaSprings.snappy)
                                     onConfirm()
                                 }
                             } else {
                                 scope.launch {
-                                    dragX.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 440f))
+                                    dragX.animateTo(0f, KanaSprings.smooth)
                                 }
                             }
                         },
                         onDragCancel = {
                             scope.launch {
-                                dragX.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 440f))
+                                dragX.animateTo(0f, KanaSprings.smooth)
                             }
                         },
                     )

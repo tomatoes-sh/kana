@@ -1,13 +1,11 @@
 package app.kana.learn.ui.lesson
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -38,10 +38,11 @@ import app.kana.learn.model.LessonQuestion
 import app.kana.learn.model.LessonSessionState
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
-import app.kana.learn.ui.theme.ZenKakuFamily
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
 
@@ -113,10 +114,11 @@ private fun HeroGlyphStudyStage(
         question.kind != ExerciseKind.ROMAJI_TO_GLYPH &&
         question.kind != ExerciseKind.JLPT_GRAMMAR_CLOZE
     val isSentence = question.kind == ExerciseKind.JLPT_GRAMMAR_CLOZE || heroText.length > 8
+    val innerTileRadius = concentricRadius(24.dp, 8.dp)
 
     StudyPlate(
-        elevated = true,
-        cornerRadius = 26.dp,
+        elevated = false,
+        cornerRadius = 24.dp,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp),
         modifier = modifier.fillMaxSize(),
     ) {
@@ -131,9 +133,8 @@ private fun HeroGlyphStudyStage(
             when {
                 isSingleGlyph -> Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(palette.canvasAlt.copy(alpha = 0.72f))
-                        .border(1.dp, palette.studyPlateBorder, RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(innerTileRadius))
+                        .background(palette.canvasAlt)
                         .padding(horizontal = 36.dp, vertical = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -142,8 +143,8 @@ private fun HeroGlyphStudyStage(
                         color = palette.inkPrimary,
                         fontFamily = glyphFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (heroText.length == 1) 116.sp else 96.sp,
-                        lineHeight = if (heroText.length == 1) 124.sp else 104.sp,
+                        fontSize = if (heroText.length == 1) 112.sp else 92.sp,
+                        lineHeight = if (heroText.length == 1) 122.sp else 102.sp,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -177,12 +178,11 @@ private fun HeroGlyphStudyStage(
             }
 
             if (question.subPrompt.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = question.subPrompt,
                     color = palette.inkSecondary,
-                    fontFamily = ZenKakuFamily,
-                    fontSize = 15.sp,
+                    style = KanaType.subhead,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -203,8 +203,8 @@ private fun TypedGlyphStage(
     val isSingle = question.heroGlyph.length <= 2
 
     StudyPlate(
-        elevated = true,
-        cornerRadius = 26.dp,
+        elevated = false,
+        cornerRadius = 24.dp,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         modifier = modifier.fillMaxSize(),
     ) {
@@ -220,8 +220,8 @@ private fun TypedGlyphStage(
                 color = palette.inkPrimary,
                 fontFamily = glyphFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = if (isSingle) 108.sp else 54.sp,
-                lineHeight = if (isSingle) 116.sp else 64.sp,
+                fontSize = if (isSingle) 104.sp else 52.sp,
+                lineHeight = if (isSingle) 114.sp else 62.sp,
                 textAlign = TextAlign.Center,
             )
             if (question.subPrompt.isNotBlank()) {
@@ -229,45 +229,58 @@ private fun TypedGlyphStage(
                 Text(
                     text = question.subPrompt,
                     color = palette.inkSecondary,
-                    fontFamily = ZenKakuFamily,
-                    fontSize = 14.sp,
+                    style = KanaType.subhead,
+                    textAlign = TextAlign.Center,
                 )
             }
             Spacer(modifier = Modifier.height(18.dp))
-            OutlinedTextField(
-                value = session.typedInput,
-                onValueChange = onTypedInputChange,
-                enabled = session.phase == AnswerPhase.ASKING,
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = "Type romaji (e.g. nu)",
-                        color = palette.inkMuted,
-                        fontFamily = ZenKakuFamily,
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (session.typedInput.isNotBlank() && session.phase == AnswerPhase.ASKING) {
-                            onSubmitTyped()
-                        }
-                    },
-                ),
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = palette.vermilion,
-                    unfocusedBorderColor = palette.studyPlateBorder,
-                    focusedTextColor = palette.inkPrimary,
-                    unfocusedTextColor = palette.inkPrimary,
-                    cursorColor = palette.vermilion,
-                ),
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "Romaji reading",
+                    color = palette.inkSecondary,
+                    style = KanaType.footnote,
+                )
+                OutlinedTextField(
+                    value = session.typedInput,
+                    onValueChange = onTypedInputChange,
+                    enabled = session.phase == AnswerPhase.ASKING,
+                    singleLine = true,
+                    textStyle = KanaType.body.copy(color = palette.inkPrimary),
+                    placeholder = {
+                        Text(
+                            text = "e.g. nu",
+                            color = palette.inkMuted,
+                            style = KanaType.body,
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (session.typedInput.isNotBlank() && session.phase == AnswerPhase.ASKING) {
+                                onSubmitTyped()
+                            }
+                        },
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = palette.canvasAlt,
+                        unfocusedContainerColor = palette.canvasAlt,
+                        focusedBorderColor = palette.vermilion,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedTextColor = palette.inkPrimary,
+                        unfocusedTextColor = palette.inkPrimary,
+                        cursorColor = palette.vermilion,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -281,8 +294,8 @@ private fun AudioPromptStage(
 ) {
     val palette = KanaThemeTokens.palette
     StudyPlate(
-        elevated = true,
-        cornerRadius = 26.dp,
+        elevated = false,
+        cornerRadius = 24.dp,
         contentPadding = PaddingValues(22.dp),
         modifier = modifier.fillMaxSize(),
     ) {
@@ -299,8 +312,9 @@ private fun AudioPromptStage(
                     .size(104.dp)
                     .clip(CircleShape)
                     .background(palette.vermilionSoft)
-                    .border(2.dp, palette.vermilion.copy(alpha = 0.55f), CircleShape)
-                    .clickable { question.audioKey?.let { onPlayAudio(it, slowMode) } },
+                    .clickable(role = Role.Button) {
+                        question.audioKey?.let { onPlayAudio(it, slowMode) }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -315,17 +329,14 @@ private fun AudioPromptStage(
             Text(
                 text = if (slowMode) "Tap to hear again (0.75x)" else "Tap to hear again",
                 color = palette.inkSecondary,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.5.sp,
+                style = KanaType.subhead,
             )
             if (question.subPrompt.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = question.subPrompt,
                     color = palette.inkMuted,
-                    fontFamily = ZenKakuFamily,
-                    fontSize = 14.sp,
+                    style = KanaType.subhead,
                     textAlign = TextAlign.Center,
                 )
             }

@@ -1,49 +1,53 @@
 package app.kana.learn.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.model.JlptGrammarPoint
 import app.kana.learn.model.JlptKanji
 import app.kana.learn.model.KanaAssets
+import app.kana.learn.ui.components.InsetGroupedRow
 import app.kana.learn.ui.components.KanaAssetImage
 import app.kana.learn.ui.components.StudyPlate
-import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.ZenKakuFamily
 import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun KanjiBrowseList(
     kanjiList: List<JlptKanji>,
+    isSearching: Boolean,
+    listState: LazyListState,
     onSelectKanji: (JlptKanji) -> Unit,
-    bottomDockPadding: PaddingValues,
+    bottomClearance: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
@@ -56,74 +60,75 @@ internal fun KanjiBrowseList(
         return
     }
 
-    val rows = remember(kanjiList) { kanjiList.chunked(2) }
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = bottomDockPadding.calculateBottomPadding() + 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomClearance),
     ) {
-        item {
-            Text(
-                text = "${kanjiList.size} kanji",
-                color = palette.inkMuted,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+        item(key = "kanji_header") {
+            LibrarySectionCountHeader(
+                title = if (isSearching) "Top Hits" else "JLPT Kanji",
+                countLabel = "${kanjiList.size} Found",
             )
         }
-        items(rows) { pair ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { kanji ->
-                    StudyPlate(
-                        elevated = false,
-                        cornerRadius = 18.dp,
-                        contentPadding = PaddingValues(12.dp),
-                        modifier = Modifier.weight(1f).clickable { onSelectKanji(kanji) },
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text(
-                                    text = kanji.kanji,
-                                    color = palette.inkPrimary,
-                                    fontFamily = ZenKakuFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 32.sp,
-                                    lineHeight = 36.sp,
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(palette.indigoSoft)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    Text(kanji.level, color = palette.indigo, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                }
-                            }
+
+        itemsIndexed(
+            items = kanjiList,
+            key = { _, item -> item.id },
+        ) { idx, kanji ->
+            val shape = groupedRowShape(idx, kanjiList.lastIndex)
+            val reading = listOfNotNull(
+                kanji.onyomi.firstOrNull()?.takeIf { it.isNotBlank() },
+                kanji.kunyomi.firstOrNull()?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            val subtitle = if (reading.isNotBlank()) reading else "${kanji.strokes} strokes"
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(palette.studyPlate),
+            ) {
+                InsetGroupedRow(
+                    title = kanji.meaning,
+                    subtitle = subtitle,
+                    leading = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.canvasAlt),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = kanji.meaning,
+                                text = kanji.kanji,
                                 color = palette.inkPrimary,
-                                fontFamily = ZenMaruFamily,
+                                fontFamily = ZenKakuFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 21.sp,
+                                lineHeight = 24.sp,
                             )
-                            val reading = listOfNotNull(
-                                kanji.onyomi.firstOrNull()?.takeIf { it.isNotBlank() },
-                                kanji.kunyomi.firstOrNull()?.takeIf { it.isNotBlank() },
-                            ).joinToString(" · ")
-                            if (reading.isNotBlank()) {
-                                Text(reading, color = palette.inkSecondary, fontFamily = ZenKakuFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
                         }
-                    }
-                }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    },
+                    trailing = {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.ankiNewBlueSoft)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = kanji.level,
+                                color = palette.ankiNewBlue,
+                                style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                    },
+                    showChevron = true,
+                    showDivider = idx < kanjiList.lastIndex,
+                    dividerLeadingInset = 56.dp,
+                    onClick = { onSelectKanji(kanji) },
+                )
             }
         }
     }
@@ -132,8 +137,10 @@ internal fun KanjiBrowseList(
 @Composable
 internal fun GrammarBrowseList(
     grammarList: List<JlptGrammarPoint>,
+    isSearching: Boolean,
+    listState: LazyListState,
     onSelectGrammar: (JlptGrammarPoint) -> Unit,
-    bottomDockPadding: PaddingValues,
+    bottomClearance: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
@@ -147,66 +154,92 @@ internal fun GrammarBrowseList(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = bottomDockPadding.calculateBottomPadding() + 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomClearance),
     ) {
-        item {
-            Text(
-                text = "${grammarList.size} patterns",
-                color = palette.inkMuted,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+        item(key = "grammar_header") {
+            LibrarySectionCountHeader(
+                title = if (isSearching) "Top Hits" else "Grammar Patterns",
+                countLabel = "${grammarList.size} Found",
             )
         }
-        items(grammarList, key = { it.id }) { grammar ->
-            StudyPlate(
-                elevated = false,
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onSelectGrammar(grammar) },
+
+        itemsIndexed(
+            items = grammarList,
+            key = { _, item -> item.id },
+        ) { idx, grammar ->
+            val shape = groupedRowShape(idx, grammarList.lastIndex)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(palette.studyPlate),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(palette.vermilionSoft)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(grammar.level, color = palette.vermilion, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
+                InsetGroupedRow(
+                    title = grammar.pattern,
+                    subtitle = grammar.meaning,
+                    leading = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.vermilionSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = grammar.pattern,
-                                color = palette.inkPrimary,
+                                text = grammar.level,
+                                color = palette.vermilion,
                                 fontFamily = ZenMaruFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 12.sp,
                             )
                         }
-                        Text(
-                            text = grammar.meaning,
-                            color = palette.inkSecondary,
-                            fontFamily = ZenKakuFamily,
-                            fontSize = 13.5.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(KanaIcons.ChevronRight, "Inspect pattern", tint = palette.inkMuted, modifier = Modifier.size(18.dp))
-                }
+                    },
+                    showChevron = true,
+                    showDivider = idx < grammarList.lastIndex,
+                    dividerLeadingInset = 56.dp,
+                    onClick = { onSelectGrammar(grammar) },
+                )
             }
         }
     }
+}
+
+@Composable
+internal fun LibrarySectionCountHeader(
+    title: String,
+    countLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = KanaThemeTokens.palette
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = palette.inkSecondary,
+            style = KanaType.footnote,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = countLabel,
+            color = palette.inkMuted,
+            style = KanaType.footnote.tabular(),
+        )
+    }
+}
+
+internal fun groupedRowShape(index: Int, lastIndex: Int) = when {
+    lastIndex <= 0 -> RoundedCornerShape(18.dp)
+    index == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    index == lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+    else -> RectangleShape
 }
 
 @Composable
@@ -217,10 +250,11 @@ internal fun EmptySearchCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
+    val imageRadius = concentricRadius(22.dp, 8.dp)
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         StudyPlate(
-            elevated = true,
-            cornerRadius = 24.dp,
+            elevated = false,
+            cornerRadius = 22.dp,
             contentPadding = PaddingValues(20.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -233,12 +267,24 @@ internal fun EmptySearchCard(
                     drawableName = drawableName,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
-                    cornerRadius = 16.dp,
-                    fallbackLabel = "Poko",
-                    modifier = Modifier.fillMaxWidth().height(156.dp),
+                    cornerRadius = imageRadius,
+                    fallbackLabel = "No matches",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(156.dp),
                 )
-                Text(title, color = palette.inkPrimary, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(body, color = palette.inkSecondary, fontFamily = ZenKakuFamily, fontSize = 13.5.sp, textAlign = TextAlign.Center)
+                Text(
+                    text = title,
+                    color = palette.inkPrimary,
+                    style = KanaType.title3,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = body,
+                    color = palette.inkSecondary,
+                    style = KanaType.subhead,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

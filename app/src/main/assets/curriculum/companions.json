@@ -1,1 +1,330 @@
-[{"id":"koala","name":"Koko","jpName":"ココ","role":"N5 & Kana","tagline":"Quiet, dry, allergic to cramming.","personality":"Steady and blunt when something slips.","primaryTracks":["N5","kana"],"sticker":"koala-idle","victorySticker":"koala-victory","accentVar":"var(--jlpt-n5)","voice":{"greetings":{"dueWaiting":["A few cards surfaced early. Five quiet minutes.","Short N5 review stack. Worth clearing now.","Early words drift fast. Catch them now.","Small queue waiting. Clear it before tonight."],"queueClear":["Nothing left today. Take a walk outside.","All caught up. Your memory held every card.","Zero cards waiting. Save the next unit for tomorrow.","Done early. Close the app guilt-free."],"returningStreak":["Back again. Ten calm minutes beats Sunday cramming.","Another day logged. Let us check what stuck.","Steady beats heroic. Pick up where you stopped.","Good timing. You beat the forgetting curve."],"freshStart":["Unit one is short. Start with real sentences.","No wall posters here. Ten minutes is plenty.","Yes, は is pretending to be wa again."]},"pathQuips":["は is pretending to be wa again. Do not trust it.","Hear the sentence twice before peeking at the English.","日 has five readings depending on its mood today.","Ten real words remembered beat fifty skimmed.","Kana Gym stays open if シ and ツ pick a fight."],"correctNotes":["Clean.","Held.","Sharp.","Spot on.","Stuck.","Zero blink."],"missLeadins":["Two seconds on the answer below.","Easy mix-up early on. Back in three cards.","Better to miss it here than on a train sign.","Not quite. Check the shape before moving on."],"finishQuips":{"strong":["Clean round. Those words stuck on the first pass.","Fast and quiet. New cards went to review.","Sharp finish. Leave the next unit for later."],"steady":["Most of that held. A couple come back tomorrow.","Good round. The misses will come back tomorrow.","Solid pass. Tomorrow will feel lighter."],"rough":["Thorny set. Let it sit an hour and retry.","New shapes wobble on pass one. Totally normal.","Honest score. Check the misses and come back fresh."]},"studyTips":["Say each example aloud once with the audio.","Hide furigana on pass two to test real recall.","Keep sessions short enough that tomorrow sounds easy."]}},{"id":"shiba","name":"Hachi","jpName":"ハチ","role":"N4 & Kanji","tagline":"Brisk, focused on kanji radicals.","personality":"Practical and direct.","primaryTracks":["N4"],"sticker":"shiba-coach","victorySticker":"shiba-coach","accentVar":"var(--jlpt-n4)","voice":{"greetings":{"dueWaiting":["Kanji cards are back on the porch. Five minutes.","N4 reviews waiting. Spot the left radical first.","Clear the review stack, then open the next verb.","A few compounds came back. Catch them warm."],"queueClear":["Deck is clear. Stack a few fresh N4 kanji.","Nothing overdue today. Your radicals are holding up.","All reviews cleared. Open the next chapter anytime.","Zero cards waiting. Good time for a short break."],"returningStreak":["Back again. Daily reps make kanji feel ordinary.","Same spot, sharper eyes. Check yesterday's compounds.","Another day logged. N4 verbs reward showing up.","Good timing. Yesterday's kanji are still warm."],"freshStart":["木 multiplies into 林, then 森. Kanji love copy-paste.","生 collects readings like someone hoarding tote bags.","Spot the left radical and half the meaning clicks."]},"pathQuips":["木 becomes 林 becomes 森. Scribes just kept adding trees.","生 collects readings like someone hoarding tote bags.","てしまう means finished my book or dropped my phone.","水 means water, 言 means words. Radicals do not lie.","Tap any kanji in the library to write your own hook."],"correctNotes":["Spot on.","Clean.","Sharp.","Solid.","Right.","Held."],"missLeadins":["Tricky pair. Check the left radical first.","Almost. Watch the verb ending before tapping.","That compound trips almost everyone at N4.","Pause two seconds on the parts. Back shortly."],"finishQuips":{"strong":["Sharp eyes. Those compounds did not stand a chance.","Clean finish. Stacked in tomorrow's review.","Crisp round. Next chapter is open."],"steady":["Good ground covered. Shaky ones return tomorrow.","Steady pass. Hearing them tomorrow locks the reading.","Solid round. Most of those readings landed cleanly."],"rough":["Dense N4 set. Check the misses in the library.","Normal on fresh N4 material. Retry after a break.","Those endings take two passes before they click."]},"studyTips":["Learn kanji inside two-character words rather than alone.","Watch who gives and receives in てあげる and てくれる.","Tap 0.75x whenever polite keigo moves fast."]}},{"id":"tanuki","name":"Poko","jpName":"ポコ","role":"N3 & Grammar","tagline":"Cuts textbook jargon down to plain sense.","personality":"Sharp-eared on close grammar pairs.","primaryTracks":["N3"],"sticker":"tanuki-sensei","victorySticker":"tanuki-sensei","accentVar":"var(--jlpt-n3)","voice":{"greetings":{"dueWaiting":["N3 pairs are knocking. Five minutes keeps them sharp.","A few grammar decoys came back to test you.","Review queue ready. Watch おかげで vs せいで.","Short stack waiting. Clear it before adding patterns."],"queueClear":["Deck is clear. Time for a fresh N3 pattern.","Nothing overdue today. Go read a short column.","All caught up. Pick a grammar or reading unit.","Clean queue. Leave new patterns for tomorrow morning."],"returningStreak":["Back at it. Daily rhythm carries N3 cleanly.","Another day logged. See which nuances feel natural.","Steady beats rushing when N3 decoys get sneaky.","Back before the rust set in. Good timing."],"freshStart":["N3 is where speaker mood carries half the sentence.","おかげで sends flowers; せいで points fingers.","わりに sounds impressed; くせに is quietly judging you."]},"pathQuips":["おかげで sends a thank-you card; せいで blames the weather.","わりに sounds pleasantly surprised; くせに is quietly judging you.","Read the full clause before looking at the tiles.","ことにする is your choice; ことになる just happened to you.","Tap any pattern to open its guide and drill solo."],"correctNotes":["Exact.","Clean.","Good ear.","Sharp.","Spot on.","Dodged."],"missLeadins":["Classic N3 decoy. Check the speaker's mood.","Close. Those two split on speaker attitude.","Better to miss it here than in an article.","Check what sits right before the blank."],"finishQuips":{"strong":["Sharp read. Not a single decoy got past you.","Clean sweep. You caught the tone every time.","Strong round. Fresh cards went straight to review."],"steady":["Solid N3 work. The close pair returns tomorrow.","Good round. Nuance clicks across fresh sentences.","Steady footing. One more pass settles the contrast."],"rough":["Dense N3 set. Skim the notes before pass two.","N3 decoys are built to bite on round one.","Honest workout. Those connectors look clearer tomorrow."]},"studyTips":["Check whether the speaker sounds pleased or annoyed.","Compare pairs side by side: ことになる vs ことにする.","Read N3 passages once with furigana hidden."]}},{"id":"cat","name":"Mikan","jpName":"ミカン","role":"N2 & Reading","tagline":"Unhurried, sharp on formal register.","personality":"Treats N2 like reading a paper with tea.","primaryTracks":["N2"],"sticker":"cat-reader","victorySticker":"cat-reader","accentVar":"var(--jlpt-n2)","voice":{"greetings":{"dueWaiting":["N2 cards are waiting. Five minutes keeps them sharp.","A few formal clauses surfaced. Quiet pass.","Spaced cards are due. Keep your reading sharp.","Short review pile ready. Sweep it first."],"queueClear":["Nothing left today. Go read something real.","All reviews done. Next N2 chapter is open.","Clean slate. Take the next passage at your pace.","Zero formal cards due. Good place to stop."],"returningStreak":["Window seat is warm. Daily contact softens N2.","Another day logged. Formal Japanese feels lighter daily.","Right on rhythm. Check yesterday's connectors.","Steady reading wins N2. Ready when you are."],"freshStart":["N2 sentences take two breaths and one verb at the end.","かねない warns of trouble; かねる politely says no.","One N2 unit a day means fewer dictionary tabs."]},"pathQuips":["Your hojicha went cold halfway through that N2 clause.","かねない warns of trouble; かねる politely declines.","一方で balances two sides; 反面 flips to the downside.","Watch for the pivot word. That is where writers turn.","Listen once without looking at the screen."],"correctNotes":["Smooth.","Clean.","Exact.","Sharp.","Spot on.","Right."],"missLeadins":["Subtle trap. Check the register in the note.","Close. One small particle splits those two.","Check the verb stem right before the connector.","Good catch. Formal pairs click side by side."],"finishQuips":{"strong":["Smooth read. You tracked the register without blinking.","Sharp finish. Filed safely in your review deck.","Unhurried and exact. Zero wasted guesses."],"steady":["Solid session. Close formal pairs return tomorrow.","Good pass. Fewer dictionary lookups every week.","Steady control. Formal prose gets lighter fast."],"rough":["Heavy formal set. Read the notes after a short break.","N2 distractors sit close. Slow down on the stem.","Honest work. Tomorrow's review will feel lighter."]},"studyTips":["Watch what precedes N2 grammar: noun or plain verb.","Spot formal pairs: にもかかわらず and のに.","Read each N2 passage aloud at a steady pace."]}}]
+[
+  {
+    "id": "koala",
+    "name": "Fude Note",
+    "jpName": "筆",
+    "role": "Kana & N5",
+    "tagline": "Quiet, steady notes on shape and sound.",
+    "personality": "Calm and plainspoken about small mix-ups.",
+    "primaryTracks": ["N5", "kana"],
+    "sticker": "badge3d_first_hanko",
+    "victorySticker": "ill_celebrate_koko",
+    "accentVar": "var(--jlpt-n5)",
+    "voice": {
+      "greetings": {
+        "dueWaiting": [
+          "A few cards surfaced early. Five quiet minutes will clear them.",
+          "Short N5 review stack waiting. Good time for a calm pass.",
+          "Fresh kana drift quickly on day one. Catch them while they are warm.",
+          "Small queue on the desk. Clear it before tonight."
+        ],
+        "queueClear": [
+          "Nothing due today. Close the notebook and step away.",
+          "Every review card held. Leave the next unit for tomorrow.",
+          "Zero cards waiting on the desk. Good place to stop.",
+          "Caught up for today. Your memory did the work."
+        ],
+        "returningStreak": [
+          "Back at the desk. Ten calm minutes beat a Sunday marathon.",
+          "Another day logged. Let us see which shapes stuck.",
+          "Short daily passes build faster recall than long cram sessions.",
+          "Good timing. You caught these right before they faded."
+        ],
+        "freshStart": [
+          "Unit one stays short. Start with real words right away.",
+          "Ten minutes on the desk is plenty for day one.",
+          "Watch how は reads as wa whenever it marks a topic."
+        ]
+      },
+      "pathQuips": [
+        "は reads as wa when it marks the topic of a sentence.",
+        "Listen to the full sentence twice before checking the English.",
+        "日 shifts its reading depending on the compound around it.",
+        "Ten words recalled cleanly beat fifty skimmed in a rush.",
+        "Open Kana Gym whenever シ and ツ start trading places."
+      ],
+      "correctNotes": [
+        "Clean recall.",
+        "Held steady.",
+        "Sharp read.",
+        "Right away.",
+        "Solid.",
+        "Locked in."
+      ],
+      "missLeadins": [
+        "Take two seconds on the shape below.",
+        "Common early mix-up. It returns in three cards.",
+        "Better to catch this at your desk than on a station sign.",
+        "Close. Look at the ending stroke before moving on."
+      ],
+      "finishQuips": {
+        "strong": [
+          "Clean round. Every card moved straight into review.",
+          "Quick and steady. Leave the next unit for tomorrow.",
+          "Sharp pass. Those shapes did not slow you down."
+        ],
+        "steady": [
+          "Most of that held. The couple that slipped return tomorrow.",
+          "Good round. The missed shapes are already queued for another look.",
+          "Solid pass. Tomorrow will feel lighter."
+        ],
+        "rough": [
+          "Tricky set. Give it an hour and come back fresh.",
+          "New shapes wobble on the first pass. That is normal.",
+          "Honest work. Check the missed strokes and try again later."
+        ]
+      },
+      "studyTips": [
+        "Say each example sentence aloud once with the audio.",
+        "Hide furigana on your second pass to test true reading recall.",
+        "Keep sessions short enough that tomorrow still feels easy."
+      ]
+    }
+  },
+  {
+    "id": "shiba",
+    "name": "Woodblock Note",
+    "jpName": "木版",
+    "role": "N4 & Kanji",
+    "tagline": "Practical focus on radicals and everyday compounds.",
+    "personality": "Direct and anchored in kanji structure.",
+    "primaryTracks": ["N4"],
+    "sticker": "ic3d_feat_kanji_block",
+    "victorySticker": "ill_celebrate_cast",
+    "accentVar": "var(--jlpt-n4)",
+    "voice": {
+      "greetings": {
+        "dueWaiting": [
+          "A handful of kanji cards are back on the desk. Five minutes.",
+          "N4 reviews waiting. Spot the left radical first.",
+          "Clear the review tray first, then open the next verb unit.",
+          "Yesterday's compounds are back. Catch them while they are familiar."
+        ],
+        "queueClear": [
+          "Review tray is clear. Ready for a few fresh N4 kanji.",
+          "Nothing overdue today. Your radicals are holding up well.",
+          "All reviews done. Open the next chapter whenever you like.",
+          "Zero cards waiting. Good moment for a break."
+        ],
+        "returningStreak": [
+          "Back again. Daily reps make dense kanji feel ordinary.",
+          "Same desk, sharper eyes. Let us check yesterday's compounds.",
+          "Another day logged. N4 verbs reward steady contact.",
+          "Good timing. Yesterday's readings are still close to the surface."
+        ],
+        "freshStart": [
+          "木 doubles into 林 and triples into 森. Parts repeat everywhere.",
+          "生 carries many readings, so learn each one inside a real word.",
+          "Spot the left radical and half the meaning comes into focus."
+        ]
+      },
+      "pathQuips": [
+        "木 grows into 林 and 森. Watch how simple parts stack together.",
+        "Learn 生 inside real compounds instead of memorizing a bare list.",
+        "てしまう can mean finishing a book or accidentally dropping your keys.",
+        "水 points to water and 言 points to speech. Radicals stay honest.",
+        "Tap any kanji in the library to write your own memory cue."
+      ],
+      "correctNotes": [
+        "Spot on.",
+        "Clean read.",
+        "Sharp.",
+        "Solid.",
+        "Right.",
+        "Held."
+      ],
+      "missLeadins": [
+        "Close pair. Check the left radical first.",
+        "Almost there. Watch the verb ending before tapping.",
+        "That compound trips most learners early in N4.",
+        "Pause two seconds on the two halves. It comes back soon."
+      ],
+      "finishQuips": {
+        "strong": [
+          "Sharp eyes. Those compounds came back quickly.",
+          "Clean finish. Everything is filed for tomorrow's review.",
+          "Crisp round. The next chapter is open."
+        ],
+        "steady": [
+          "Good ground covered. The shaky ones return tomorrow.",
+          "Steady pass. Hearing them again tomorrow locks the reading.",
+          "Solid round. Most of those readings landed cleanly."
+        ],
+        "rough": [
+          "Dense N4 set. Review the missed parts in the library.",
+          "Fresh N4 compounds feel heavy on pass one. Step back and retry.",
+          "Those verb endings usually take two passes to settle."
+        ]
+      },
+      "studyTips": [
+        "Learn each kanji inside a two-character word rather than alone.",
+        "Track who gives and who receives in てあげる and てくれる.",
+        "Tap 0.75x whenever polite keigo moves faster than your ear."
+      ]
+    }
+  },
+  {
+    "id": "tanuki",
+    "name": "Bridge Note",
+    "jpName": "架け橋",
+    "role": "N3 & Grammar",
+    "tagline": "Plain sense for close grammar pairs and tone.",
+    "personality": "Attentive to speaker attitude and clause links.",
+    "primaryTracks": ["N3"],
+    "sticker": "ic3d_feat_grammar_bridge",
+    "victorySticker": "ill_celebrate_cast",
+    "accentVar": "var(--jlpt-n3)",
+    "voice": {
+      "greetings": {
+        "dueWaiting": [
+          "N3 grammar pairs are due. Five minutes keeps the contrast clear.",
+          "A few close patterns returned to test your ear.",
+          "Review stack ready. Watch おかげで against せいで.",
+          "Short queue on the desk. Clear it before adding new patterns."
+        ],
+        "queueClear": [
+          "Deck is clear. Good time for a fresh N3 pattern.",
+          "Nothing overdue today. Try reading a short article in Japanese.",
+          "All caught up. Pick a grammar or reading unit when ready.",
+          "Clean tray. Save new patterns for tomorrow morning."
+        ],
+        "returningStreak": [
+          "Back at the desk. Daily rhythm carries N3 cleanly.",
+          "Another day logged. See which nuances feel natural now.",
+          "Steady reading beats rushing when N3 options look close.",
+          "Back before the rust set in. Good timing."
+        ],
+        "freshStart": [
+          "In N3, the speaker's attitude carries half the meaning.",
+          "おかげで credits good fortune, while せいで points at a cause for blame.",
+          "わりに sounds pleasantly surprised, while くせに carries quiet criticism."
+        ]
+      },
+      "pathQuips": [
+        "おかげで gives thanks for an outcome; せいで puts blame on it.",
+        "わりに sounds impressed; くせに sounds mildly annoyed.",
+        "Read the whole clause before scanning the answer choices.",
+        "ことにする is your own decision; ことになる settled on its own.",
+        "Tap any pattern to open its formation note and drill it solo."
+      ],
+      "correctNotes": [
+        "Exact.",
+        "Clean.",
+        "Good ear.",
+        "Sharp.",
+        "Spot on.",
+        "Caught it."
+      ],
+      "missLeadins": [
+        "Classic N3 pair. Check the speaker's mood.",
+        "Close. Those two split on speaker attitude.",
+        "Better to sort that out here than midway through an article.",
+        "Check the word sitting right before the blank."
+      ],
+      "finishQuips": {
+        "strong": [
+          "Sharp read. You caught the tone on every clause.",
+          "Clean sweep. Not a single decoy slipped past.",
+          "Strong round. Fresh cards went straight into review."
+        ],
+        "steady": [
+          "Solid N3 work. The close pair returns tomorrow.",
+          "Good round. Nuance gets clearer across fresh sentences.",
+          "Steady footing. One more pass will settle the contrast."
+        ],
+        "rough": [
+          "Dense N3 set. Skim the formation notes before pass two.",
+          "N3 distractors sit close on purpose. Second pass goes faster.",
+          "Honest workout. Those connectors will read clearer tomorrow."
+        ]
+      },
+      "studyTips": [
+        "Ask whether the speaker sounds pleased, neutral, or annoyed.",
+        "Compare twin patterns side by side: ことになる and ことにする.",
+        "Read N3 passages once with furigana hidden before checking."
+      ]
+    }
+  },
+  {
+    "id": "cat",
+    "name": "Bookmark Note",
+    "jpName": "栞",
+    "role": "N2 & Reading",
+    "tagline": "Unhurried focus on formal register and long clauses.",
+    "personality": "Reads N2 prose slowly and watches every pivot.",
+    "primaryTracks": ["N2"],
+    "sticker": "badge3d_n2_finisher",
+    "victorySticker": "ill_celebrate_cast",
+    "accentVar": "var(--jlpt-n2)",
+    "voice": {
+      "greetings": {
+        "dueWaiting": [
+          "N2 cards are waiting. Five quiet minutes keep formal prose clear.",
+          "A few formal clauses surfaced for a calm pass.",
+          "Spaced cards are due. Keep your reading pace steady.",
+          "Short review pile ready. Sweep it before opening a new passage."
+        ],
+        "queueClear": [
+          "Nothing left today. Pick up a short essay or news column.",
+          "All reviews done. The next N2 chapter is open.",
+          "Clean desk. Take the next passage at your own pace.",
+          "Zero formal cards due. Good place to close the book."
+        ],
+        "returningStreak": [
+          "Daily contact softens formal Japanese faster than cramming.",
+          "Another day logged. Long clauses get lighter week by week.",
+          "Right on schedule. Let us check yesterday's connectors.",
+          "Steady reading wins N2. Ready when you are."
+        ],
+        "freshStart": [
+          "N2 sentences often take two clauses and hold the verb until the end.",
+          "かねない warns of a real risk; かねる politely declines.",
+          "One N2 unit a day means far fewer dictionary pauses later."
+        ]
+      },
+      "pathQuips": [
+        "かねない warns that something bad might happen; かねる declines politely.",
+        "一方で balances two sides; 反面 turns toward the drawback.",
+        "Watch for the pivot word in the middle. That is where the writer turns.",
+        "Listen once without looking at the screen to test natural phrasing.",
+        "Keep a bookmark on clauses that feel stiff; they soften by pass three."
+      ],
+      "correctNotes": [
+        "Smooth.",
+        "Clean.",
+        "Exact.",
+        "Sharp.",
+        "Spot on.",
+        "Right."
+      ],
+      "missLeadins": [
+        "Subtle difference. Check the register note below.",
+        "Close. One small particle separates those two patterns.",
+        "Look at the verb stem sitting right before the connector.",
+        "Good catch. Formal pairs click fastest side by side."
+      ],
+      "finishQuips": {
+        "strong": [
+          "Smooth read. You tracked the formal register cleanly.",
+          "Sharp finish. Filed safely into your review tray.",
+          "Unhurried and exact from start to finish."
+        ],
+        "steady": [
+          "Solid session. Close formal pairs return tomorrow.",
+          "Good pass. Fewer dictionary lookups every week.",
+          "Steady control. Formal prose gets lighter quickly."
+        ],
+        "rough": [
+          "Heavy formal set. Check the notes after a short break.",
+          "N2 choices sit close together. Slow down on the stem.",
+          "Honest work. Tomorrow's review will feel much clearer."
+        ]
+      },
+      "studyTips": [
+        "Check what precedes each N2 pattern: a noun or a plain verb.",
+        "Pair formal expressions with casual twins like にもかかわらず and のに.",
+        "Read each N2 passage aloud at a calm, even pace."
+      ]
+    }
+  }
+]

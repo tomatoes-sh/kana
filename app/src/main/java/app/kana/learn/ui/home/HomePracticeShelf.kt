@@ -1,133 +1,230 @@
 package app.kana.learn.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.model.KanaAssets
-import app.kana.learn.ui.components.DuePulseGem
+import app.kana.learn.model.ReviewUiState
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
 import app.kana.learn.ui.components.KanaAssetImage
+import app.kana.learn.ui.components.KanaSprings
+import app.kana.learn.ui.components.RollingCounterText
 import app.kana.learn.ui.components.SpringKeycap
 import app.kana.learn.ui.components.StudyPlate
-import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.components.concentricRadius
+import app.kana.learn.ui.components.staggeredSpringReveal
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalReduceMotion
+import app.kana.learn.ui.theme.tabular
 
 @Composable
-internal fun DueReviewsStrip(
-    dueKanaCount: Int,
-    dueDeckCount: Int,
-    totalDue: Int,
+internal fun AnkiQueueSummaryCard(
+    reviewState: ReviewUiState,
     onOpenReview: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val outerRadius = 22.dp
+    val counterRadius = concentricRadius(outerRadius, 10.dp)
+
+    val activeDeck = reviewState.decks.firstOrNull { it.id == reviewState.activeDeckId }
+        ?: reviewState.decks.firstOrNull()
+    val hasExplicitTriplet = reviewState.newCount > 0 ||
+        reviewState.learningCount > 0 ||
+        reviewState.reviewCount > 0
+
+    val newCount = if (hasExplicitTriplet) {
+        reviewState.newCount
+    } else {
+        activeDeck?.newCount ?: 0
+    }
+    val learnCount = if (hasExplicitTriplet) {
+        reviewState.learningCount
+    } else {
+        activeDeck?.learningCount ?: 0
+    }
+    val dueCount = if (hasExplicitTriplet) {
+        reviewState.reviewCount
+    } else {
+        val deckReview = activeDeck?.reviewDueCount ?: 0
+        if (deckReview > 0) {
+            deckReview
+        } else {
+            ((activeDeck?.dueCount ?: reviewState.dueRemaining) - newCount - learnCount).coerceAtLeast(0)
+        }
+    }
+    val totalQueue = newCount + learnCount + dueCount
+    val deckTitle = activeDeck?.title ?: "All decks"
+
     StudyPlate(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onOpenReview),
-        cornerRadius = 18.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            .staggeredSpringReveal(index = 1, key = "home_anki_queue"),
+        elevated = false,
+        borderColor = Color.Transparent,
+        cornerRadius = outerRadius,
+        contentPadding = PaddingValues(14.dp),
     ) {
-        if (totalDue > 0) {
-            val detail = when {
-                dueKanaCount > 0 && dueDeckCount > 0 -> "$dueKanaCount kana · $dueDeckCount cards"
-                dueKanaCount > 0 -> "$dueKanaCount kana waiting"
-                else -> "$dueDeckCount cards waiting"
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AdaptiveAccessibilityRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalSpacing = 12.dp,
+                verticalSpacing = 8.dp,
+                leadingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Review queue",
+                            color = palette.inkPrimary,
+                            style = KanaType.headline,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            text = if (totalQueue > 0) deckTitle else "$deckTitle · Caught up",
+                            color = palette.inkSecondary,
+                            style = KanaType.subhead.copy(fontSize = 14.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                trailingContent = {
+                    SpringKeycap(
+                        onClick = onOpenReview,
+                        containerColor = if (totalQueue > 0) palette.vermilion else palette.canvasAlt,
+                        contentColor = if (totalQueue > 0) Color.White else palette.inkPrimary,
+                        borderColor = Color.Transparent,
+                        cornerRadius = 999.dp,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 48.dp),
+                    ) {
+                        Text(
+                            text = "Review",
+                            color = if (totalQueue > 0) Color.White else palette.inkPrimary,
+                            style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                },
+            )
+
+            // Live Anki 3-counter strip: Blue New, Red Learn, Green Due (Differentiate Without Color)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
+                AnkiCounterTile(
+                    count = newCount,
+                    label = "New",
+                    accent = palette.ankiNewBlue,
+                    surface = palette.ankiNewBlueSoft,
+                    cornerRadius = counterRadius,
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    DuePulseGem(count = totalDue)
-                    Text(
-                        text = detail,
-                        color = palette.inkSecondary,
-                        fontFamily = ZenKakuFamily,
-                        fontSize = 12.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                    )
-                }
-                Spacer(modifier = Modifier.size(8.dp))
-                SpringKeycap(
-                    onClick = onOpenReview,
-                    containerColor = palette.vermilionSoft,
-                    contentColor = palette.vermilion,
-                    borderColor = palette.vermilion.copy(alpha = 0.36f),
-                    cornerRadius = 14.dp,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = "Review",
-                        color = palette.vermilion,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                KanaAssetImage(
-                    drawableName = KanaAssets.CAST_KOKO_SLEEP,
-                    contentDescription = "Sleeping Koko",
-                    contentScale = ContentScale.Fit,
-                    cornerRadius = 12.dp,
-                    fallbackLabel = "Koko",
-                    modifier = Modifier.size(44.dp),
                 )
-                Column(
+                AnkiCounterTile(
+                    count = learnCount,
+                    label = "Learn",
+                    accent = palette.ankiLearnRed,
+                    surface = palette.ankiLearnRedSoft,
+                    cornerRadius = counterRadius,
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                )
+                AnkiCounterTile(
+                    count = dueCount,
+                    label = "Due",
+                    accent = palette.ankiReviewGreen,
+                    surface = palette.ankiReviewGreenSoft,
+                    cornerRadius = counterRadius,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (totalQueue == 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(counterRadius))
+                        .background(palette.canvasAlt)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = "Reviews caught up",
-                        color = palette.inkPrimary,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                    KanaAssetImage(
+                        drawableName = KanaAssets.EMPTY_REVIEWS,
+                        contentDescription = "Review tray caught up",
+                        contentScale = ContentScale.Crop,
+                        cornerRadius = 8.dp,
+                        fallbackLabel = "Clear",
+                        modifier = Modifier.size(36.dp),
                     )
                     Text(
                         text = "Zero overdue cards right now.",
                         color = palette.inkSecondary,
-                        fontFamily = ZenKakuFamily,
-                        fontSize = 12.sp,
+                        style = KanaType.subhead.copy(fontSize = 14.sp),
                     )
                 }
-                Icon(
-                    imageVector = KanaIcons.ChevronRight,
-                    contentDescription = "Open review studio",
-                    tint = palette.inkMuted,
-                    modifier = Modifier.size(18.dp),
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun AnkiCounterTile(
+    count: Int,
+    label: String,
+    accent: Color,
+    surface: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(surface)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        RollingCounterText(
+            count = count,
+            color = accent,
+            style = KanaType.title2,
+        )
+        Text(
+            text = label,
+            color = accent,
+            style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
     }
 }
 
@@ -139,41 +236,56 @@ internal fun QuickPracticeShelf(
     onStartSpeedRound: () -> Unit,
     onStartLeechDrill: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val palette = KanaThemeTokens.palette
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "Practice",
+            color = palette.inkPrimary,
+            style = KanaType.title3,
+            modifier = Modifier
+                .padding(start = 2.dp, top = 4.dp)
+                .semantics { heading() },
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            QuickShelfTile(
+            PracticeBentoTile(
                 drawableName = KanaAssets.FEAT_KANJI_BLOCK,
                 title = "Kanji",
                 subtitle = "Radicals & words",
+                revealIndex = 2,
                 onClick = onOpenKanjiLibrary,
                 modifier = Modifier.weight(1f),
             )
-            QuickShelfTile(
+            PracticeBentoTile(
                 drawableName = KanaAssets.FEAT_GRAMMAR_BRIDGE,
                 title = "Grammar",
                 subtitle = "Pattern guides",
+                revealIndex = 3,
                 onClick = onOpenGrammarLibrary,
                 modifier = Modifier.weight(1f),
             )
         }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            QuickShelfTile(
+            PracticeBentoTile(
                 drawableName = KanaAssets.FEAT_SPEED_BELL,
                 title = "60s Sprint",
                 subtitle = "Timed recall",
+                revealIndex = 4,
                 onClick = onStartSpeedRound,
                 modifier = Modifier.weight(1f),
             )
-            QuickShelfTile(
+            PracticeBentoTile(
                 drawableName = KanaAssets.FEAT_LOOKALIKE_MIRROR,
                 title = "Mix-ups",
                 subtitle = if (leechCount > 0) "$leechCount tricky" else "Twin contrast",
+                revealIndex = 5,
                 onClick = onStartLeechDrill,
                 modifier = Modifier.weight(1f),
             )
@@ -182,54 +294,73 @@ internal fun QuickPracticeShelf(
 }
 
 @Composable
-private fun QuickShelfTile(
+private fun PracticeBentoTile(
     drawableName: String,
     title: String,
     subtitle: String,
+    revealIndex: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    SpringKeycap(
-        onClick = onClick,
-        containerColor = palette.studyPlate,
-        contentColor = palette.inkPrimary,
-        borderColor = palette.studyPlateBorder,
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-        modifier = modifier.height(62.dp),
+    val reduceMotion = LocalReduceMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.96f else 1f,
+        animationSpec = KanaSprings.snappy,
+        label = "bentoTileScale",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && reduceMotion) 0.84f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "bentoTileAlpha",
+    )
+
+    StudyPlate(
+        modifier = modifier
+            .staggeredSpringReveal(index = revealIndex, key = "home_bento_$title")
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                alpha = pressAlpha
+            }
+            .defaultMinSize(minHeight = 108.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        elevated = false,
+        borderColor = Color.Transparent,
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(14.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             KanaAssetImage(
                 drawableName = drawableName,
-                contentDescription = title,
+                contentDescription = null,
                 contentScale = ContentScale.Fit,
                 cornerRadius = 10.dp,
                 fallbackLabel = title.take(1),
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(42.dp),
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
+                    style = KanaType.headline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
-                    color = palette.inkMuted,
-                    fontFamily = ZenKakuFamily,
-                    fontSize = 11.sp,
+                    color = palette.inkSecondary,
+                    style = KanaType.subhead.copy(fontSize = 14.sp, lineHeight = 18.sp).tabular(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

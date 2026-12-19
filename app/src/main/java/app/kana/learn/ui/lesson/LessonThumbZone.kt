@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,9 +30,9 @@ import app.kana.learn.model.LessonSessionState
 import app.kana.learn.ui.components.SpringKeycap
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
 import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
 
 @Composable
@@ -61,32 +62,32 @@ internal fun LessonThumbZone(
                 ) {
                     SpringKeycap(
                         onClick = { onSpeedSwipe(false) },
-                        containerColor = palette.vermilionSoft,
-                        contentColor = palette.vermilion,
-                        borderColor = palette.vermilion.copy(alpha = 0.45f),
-                        modifier = Modifier.weight(1f).height(60.dp),
+                        containerColor = palette.ankiLearnRedSoft,
+                        contentColor = palette.ankiLearnRed,
+                        borderColor = Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(60.dp),
                     ) {
                         Text(
                             text = "Paused",
-                            color = palette.vermilion,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            color = palette.ankiLearnRed,
+                            style = KanaType.headline,
                         )
                     }
                     SpringKeycap(
                         onClick = { onSpeedSwipe(true) },
-                        containerColor = palette.matchaSoft,
-                        contentColor = palette.matcha,
-                        borderColor = palette.matcha.copy(alpha = 0.50f),
-                        modifier = Modifier.weight(1f).height(60.dp),
+                        containerColor = palette.ankiReviewGreenSoft,
+                        contentColor = palette.ankiReviewGreen,
+                        borderColor = Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(60.dp),
                     ) {
                         Text(
                             text = "Knew it",
-                            color = palette.matcha,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            color = palette.ankiReviewGreen,
+                            style = KanaType.headline,
                         )
                     }
                 }
@@ -100,15 +101,15 @@ internal fun LessonThumbZone(
                     enabled = isCorrect || canSubmit,
                     containerColor = if (isCorrect) palette.matcha else palette.vermilion,
                     contentColor = Color.White,
-                    borderColor = if (isCorrect) palette.matcha else palette.vermilion,
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    borderColor = Color.Transparent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
                 ) {
                     Text(
                         text = if (isCorrect) "Continue" else "Check reading",
                         color = Color.White,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        style = KanaType.headline,
                     )
                 }
             }
@@ -133,16 +134,20 @@ internal fun LessonThumbZone(
                             val revealed = session.phase == AnswerPhase.REVEALED_CORRECT &&
                                 session.mode != LessonMode.DIAGNOSTIC
                             val bg = when {
-                                revealed && isCorrectOpt -> palette.matchaSoft
-                                isSelected && session.mode == LessonMode.DIAGNOSTIC -> palette.indigoSoft
+                                revealed && isCorrectOpt -> palette.ankiReviewGreenSoft
+                                isSelected && session.mode == LessonMode.DIAGNOSTIC -> palette.ankiNewBlueSoft
                                 else -> palette.studyPlate
                             }
                             val border = when {
-                                revealed && isCorrectOpt -> palette.matcha
-                                isSelected && session.mode == LessonMode.DIAGNOSTIC -> palette.indigo
-                                else -> palette.studyPlateBorder
+                                revealed && isCorrectOpt -> palette.ankiReviewGreen
+                                isSelected && session.mode == LessonMode.DIAGNOSTIC -> palette.ankiNewBlue
+                                else -> Color.Transparent
                             }
-                            val txtColor = if (revealed && isCorrectOpt) palette.matcha else palette.inkPrimary
+                            val txtColor = when {
+                                revealed && isCorrectOpt -> palette.ankiReviewGreen
+                                isSelected && session.mode == LessonMode.DIAGNOSTIC -> palette.ankiNewBlue
+                                else -> palette.inkPrimary
+                            }
                             SpringKeycap(
                                 onClick = {
                                     if (session.phase == AnswerPhase.ASKING) {
@@ -154,31 +159,45 @@ internal fun LessonThumbZone(
                                 containerColor = bg,
                                 contentColor = txtColor,
                                 borderColor = border,
+                                cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(if (isGlyphOption) 74.dp else 66.dp),
+                                    .heightIn(min = if (isGlyphOption) 76.dp else 64.dp),
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Text(
-                                        text = opt.primaryText,
-                                        color = txtColor,
-                                        fontFamily = if (isGlyphOption) glyphFont else ZenKakuFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = if (isGlyphOption) 32.sp else 16.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (revealed && isCorrectOpt) {
+                                            Icon(
+                                                imageVector = KanaIcons.Check,
+                                                contentDescription = "Correct option",
+                                                tint = palette.ankiReviewGreen,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Text(
+                                            text = opt.primaryText,
+                                            color = txtColor,
+                                            fontFamily = if (isGlyphOption) glyphFont else ZenKakuFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (isGlyphOption) 32.sp else 17.sp,
+                                            lineHeight = if (isGlyphOption) 38.sp else 22.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
                                     if (opt.subText.isNotBlank()) {
                                         Text(
                                             text = opt.subText,
-                                            color = palette.inkMuted,
-                                            fontFamily = ZenKakuFamily,
-                                            fontSize = 11.5.sp,
+                                            color = palette.inkSecondary,
+                                            style = KanaType.caption1,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -194,7 +213,9 @@ internal fun LessonThumbZone(
 
                 // Fixed-height confirmation slot keeps zero vertical layout jump on answer.
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (session.phase == AnswerPhase.REVEALED_CORRECT && session.mode != LessonMode.DIAGNOSTIC) {
@@ -202,8 +223,10 @@ internal fun LessonThumbZone(
                             onClick = onContinueAfterReveal,
                             containerColor = palette.matcha,
                             contentColor = Color.White,
-                            borderColor = palette.matcha,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            borderColor = Color.Transparent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
                         ) {
                             Icon(
                                 imageVector = KanaIcons.Check,
@@ -214,17 +237,14 @@ internal fun LessonThumbZone(
                             Text(
                                 text = "Next",
                                 color = Color.White,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                style = KanaType.headline,
                             )
                         }
                     } else if (session.mode == LessonMode.DIAGNOSTIC) {
                         Text(
                             text = "Answers stay hidden until the end.",
-                            color = palette.inkMuted,
-                            fontFamily = ZenMaruFamily,
-                            fontSize = 12.sp,
+                            color = palette.inkSecondary,
+                            style = KanaType.footnote,
                         )
                     }
                 }

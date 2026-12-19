@@ -70,17 +70,19 @@ fun WashiBackground(
             .background(palette.canvas),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        palette.canvas,
-                        palette.canvasAlt.copy(alpha = 0.55f),
-                        palette.canvas,
+            if (!palette.isDark) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            palette.canvas,
+                            palette.canvasAlt.copy(alpha = 0.45f),
+                            palette.canvas,
+                        ),
                     ),
-                ),
-            )
+                )
+            }
 
-            val patternAlpha = if (palette.isDark) 0.032f else 0.026f
+            val patternAlpha = if (palette.isDark) 0.028f else 0.024f
             val strokeColor = palette.inkPrimary.copy(alpha = patternAlpha)
             val lineW = 1.dp.toPx()
 
@@ -170,12 +172,34 @@ fun KanaAssetImage(
     val shape = RoundedCornerShape(cornerRadius)
 
     if (resId != 0) {
-        val colorFilter = remember(lockedSilhouette) {
-            if (lockedSilhouette) {
-                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-            } else {
+        val colorFilter = remember(lockedSilhouette, palette.isDark) {
+            if (!lockedSilhouette) {
                 null
+            } else if (palette.isDark) {
+                // Luminance-lifted grayscale pewter so locked dark craft keepsakes stay >= 3:1 legible on #2C2C2E
+                val scale = 1.22f
+                val lift = 84f
+                val rW = 0.2126f * scale
+                val gW = 0.7152f * scale
+                val bW = 0.0722f * scale
+                ColorFilter.colorMatrix(
+                    ColorMatrix(
+                        floatArrayOf(
+                            rW, gW, bW, 0f, lift,
+                            rW, gW, bW, 0f, lift,
+                            rW, gW, bW, 0f, lift,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+            } else {
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
             }
+        }
+        val effectiveAlpha = when {
+            !lockedSilhouette -> 1f
+            palette.isDark -> 0.60f
+            else -> 0.36f
         }
         Image(
             painter = painterResource(id = resId),
@@ -183,7 +207,7 @@ fun KanaAssetImage(
             contentScale = contentScale,
             alignment = alignment,
             colorFilter = colorFilter,
-            alpha = if (lockedSilhouette) 0.36f else 1f,
+            alpha = effectiveAlpha,
             modifier = modifier.clip(shape),
         )
     } else {

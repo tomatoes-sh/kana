@@ -1,7 +1,6 @@
 package app.kana.learn.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,42 +11,45 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.model.ConfusionEntry
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.model.KanaChar
 import app.kana.learn.ui.components.SpringKeycap
-import app.kana.learn.ui.components.StudyPlate
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
-import app.kana.learn.ui.theme.ZenKakuFamily
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun ConfusionHeatmapTab(
     confusions: List<ConfusionEntry>,
     kanaById: Map<String, KanaChar>,
     searchQuery: String,
+    listState: LazyListState,
     onDrillPair: (shownId: String, pickedId: String) -> Unit,
-    bottomDockPadding: PaddingValues,
+    bottomClearance: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
     val glyphFont = studyGlyphFontFamily(LocalHandwritingFont.current)
-    val tnum = TextStyle(fontFeatureSettings = "tnum")
 
     val sortedPairs = remember(confusions, searchQuery, kanaById) {
         val q = searchQuery.trim().lowercase()
@@ -76,51 +78,52 @@ internal fun ConfusionHeatmapTab(
     val maxCount = sortedPairs.maxOf { it.count }.coerceAtLeast(1)
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = bottomDockPadding.calculateBottomPadding() + 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomClearance),
     ) {
-        item {
-            Text(
-                text = "Top mix-ups (${sortedPairs.size})",
-                color = palette.inkMuted,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
-                style = tnum,
+        item(key = "mixups_header") {
+            LibrarySectionCountHeader(
+                title = if (searchQuery.isNotBlank()) "Top Hits" else "Frequent Mix-ups",
+                countLabel = "${sortedPairs.size} Found",
             )
         }
 
-        items(sortedPairs, key = { "${it.shownId}_${it.pickedId}" }) { entry ->
+        itemsIndexed(
+            items = sortedPairs,
+            key = { _, it -> "${it.shownId}_${it.pickedId}" },
+        ) { idx, entry ->
             val shown = kanaById[entry.shownId]
             val picked = kanaById[entry.pickedId]
             val shownGlyph = shown?.glyph ?: entry.shownId
             val pickedGlyph = picked?.glyph ?: entry.pickedId
             val barFraction = (entry.count.toFloat() / maxCount.toFloat()).coerceIn(0.12f, 1f)
+            val shape = groupedRowShape(idx, sortedPairs.lastIndex)
 
-            StudyPlate(
-                elevated = false,
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(palette.studyPlate),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(palette.canvasAlt)
-                            .border(1.dp, palette.studyPlateBorder, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Text(
                             text = shownGlyph,
-                            color = palette.matcha,
+                            color = palette.ankiReviewGreen,
                             fontFamily = glyphFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 26.sp,
@@ -128,7 +131,7 @@ internal fun ConfusionHeatmapTab(
                         )
                         Box(
                             modifier = Modifier
-                                .width(1.dp)
+                                .width(0.5.dp)
                                 .height(22.dp)
                                 .background(palette.divider),
                         )
@@ -142,32 +145,51 @@ internal fun ConfusionHeatmapTab(
                         )
                     }
 
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                text = if (shown != null && picked != null) "${shown.romaji} vs ${picked.romaji}" else "$shownGlyph vs $pickedGlyph",
+                                text = if (shown != null && picked != null) {
+                                    "${shown.romaji} vs ${picked.romaji}"
+                                } else {
+                                    "$shownGlyph vs $pickedGlyph"
+                                },
                                 color = palette.inkPrimary,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                style = KanaType.headline,
                             )
                             Text(
                                 text = "${entry.count}x",
                                 color = palette.vermilion,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 13.sp,
-                                style = tnum,
+                                style = KanaType.footnote.copy(
+                                    fontFamily = ZenMaruFamily,
+                                    fontWeight = FontWeight.Black,
+                                ).tabular(),
                             )
                         }
                         Text(
                             text = "Shown $shownGlyph, picked $pickedGlyph",
                             color = palette.inkSecondary,
-                            fontFamily = ZenKakuFamily,
-                            fontSize = 12.sp,
+                            style = KanaType.subhead,
                         )
-                        Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(palette.wakeUnlit)) {
-                            Box(modifier = Modifier.fillMaxWidth(barFraction).height(7.dp).clip(CircleShape).background(palette.vermilion))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(palette.wakeUnlit),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(barFraction)
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.vermilion),
+                            )
                         }
                     }
 
@@ -175,11 +197,24 @@ internal fun ConfusionHeatmapTab(
                         onClick = { onDrillPair(entry.shownId, entry.pickedId) },
                         containerColor = palette.vermilionSoft,
                         contentColor = palette.vermilion,
-                        borderColor = palette.vermilion.copy(alpha = 0.42f),
+                        borderColor = Color.Transparent,
+                        cornerRadius = 14.dp,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     ) {
-                        Text("Drill", color = palette.vermilion, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            text = "Drill",
+                            color = palette.vermilion,
+                            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+                        )
                     }
+                }
+
+                if (idx < sortedPairs.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 100.dp),
+                        thickness = 0.5.dp,
+                        color = palette.divider,
+                    )
                 }
             }
         }

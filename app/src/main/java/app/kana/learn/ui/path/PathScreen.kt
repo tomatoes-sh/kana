@@ -1,20 +1,16 @@
 package app.kana.learn.ui.path
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,19 +18,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.GateProgressStatus
 import app.kana.learn.model.StudyTrack
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
+import app.kana.learn.ui.components.CollapsingLargeTitleHeader
+import app.kana.learn.ui.components.StudyPlate
 import app.kana.learn.ui.components.WakeBars
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.tabular
 
 enum class PathGateKind {
     KATAKANA,
@@ -79,32 +77,98 @@ fun PathScreen(
     onTickHaptic: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val palette = KanaThemeTokens.palette
+    val listState = rememberLazyListState()
     var inspectGateKind by remember { mutableStateOf<PathGateKind?>(null) }
+    val trackLabel = if (activeTrack == StudyTrack.KANA) "Kana" else activeTrack.code
+    val progress = if (totalUnitsInTrack > 0) {
+        completedUnitsInTrack.toFloat() / totalUnitsInTrack.toFloat()
+    } else {
+        0f
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Compact sticky Route Covered summary header (no duplicated giant hero)
-        RouteCoveredHeader(
-            trackLabel = if (activeTrack == StudyTrack.KANA) "Kana" else activeTrack.code,
-            completedUnits = completedUnitsInTrack,
-            totalUnits = totalUnitsInTrack,
-            onOpenTrackSwitcher = onOpenTrackSwitcher,
-            onTickHaptic = onTickHaptic,
+        CollapsingLargeTitleHeader(
+            title = "Path",
+            subtitle = "$completedUnitsInTrack of $totalUnitsInTrack units",
+            listState = listState,
+            includeStatusBarPadding = true,
+            trailingActions = {
+                LiquidGlassHeaderPill(
+                    onClick = onOpenTrackSwitcher,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = trackLabel,
+                        color = palette.inkPrimary,
+                        style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = KanaIcons.ChevronDown,
+                        contentDescription = "Switch study track",
+                        tint = palette.inkSecondary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            },
         )
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 124.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 124.dp),
             verticalArrangement = Arrangement.Top,
         ) {
+            item(key = "path_progress_summary") {
+                StudyPlate(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevated = false,
+                    borderColor = Color.Transparent,
+                    cornerRadius = 20.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AdaptiveAccessibilityRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalSpacing = 8.dp,
+                            verticalSpacing = 2.dp,
+                            leadingContent = {
+                                Text(
+                                    text = "Route covered",
+                                    color = palette.inkSecondary,
+                                    style = KanaType.footnote,
+                                )
+                            },
+                            trailingContent = {
+                                Text(
+                                    text = "$completedUnitsInTrack of $totalUnitsInTrack units",
+                                    color = palette.inkPrimary,
+                                    style = KanaType.footnote.tabular(),
+                                )
+                            },
+                        )
+                        WakeBars(
+                            progress = progress,
+                            bars = totalUnitsInTrack.coerceIn(10, 38),
+                            height = 18.dp,
+                            onTickHaptic = onTickHaptic,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
             chapters.forEachIndexed { chIdx, chapter ->
                 if (chapter.gateBeforeChapter != null) {
                     item(key = "gate_${chapter.gateBeforeChapter.name}_${chapter.id}") {
-                        if (chIdx > 0) Spacer(modifier = Modifier.height(12.dp))
+                        if (chIdx > 0) Spacer(modifier = Modifier.height(14.dp))
                         ToriiProgressionGateCard(
                             gateKind = chapter.gateBeforeChapter,
                             gateStatus = gateStatus,
+                            revealIndex = chIdx,
                             onStartGate = {
                                 if (chapter.gateBeforeChapter == PathGateKind.KATAKANA && gateStatus.canAttemptGateNow) {
                                     onStartKatakanaGate()
@@ -114,14 +178,19 @@ fun PathScreen(
                             },
                             onStartSkipCheck = onStartDiagnosticSkipCheck,
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                     }
                 }
 
                 item(key = "chapter_header_${chapter.id}") {
-                    if (chIdx > 0 && chapter.gateBeforeChapter == null) Spacer(modifier = Modifier.height(14.dp))
-                    ChapterTrailheadBanner(chapter = chapter)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    if (chIdx > 0 && chapter.gateBeforeChapter == null) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                    }
+                    ChapterTrailheadBanner(
+                        chapter = chapter,
+                        revealIndex = chIdx,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
 
                 itemsIndexed(
@@ -159,76 +228,6 @@ fun PathScreen(
                 onStartDiagnosticSkipCheck()
             },
             onDismiss = { inspectGateKind = null },
-        )
-    }
-}
-
-@Composable
-private fun RouteCoveredHeader(
-    trackLabel: String,
-    completedUnits: Int,
-    totalUnits: Int,
-    onOpenTrackSwitcher: () -> Unit,
-    onTickHaptic: (() -> Unit)?,
-) {
-    val palette = KanaThemeTokens.palette
-    val progress = if (totalUnits > 0) completedUnits.toFloat() / totalUnits.toFloat() else 0f
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.canvas)
-            .border(width = 1.dp, color = palette.divider)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    text = "Route covered",
-                    color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                )
-                Text(
-                    text = "$completedUnits of $totalUnits units stamped",
-                    color = palette.inkSecondary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                )
-            }
-            LiquidGlassHeaderPill(
-                onClick = onOpenTrackSwitcher,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = trackLabel,
-                    color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
-                )
-                Icon(
-                    imageVector = KanaIcons.ChevronDown,
-                    contentDescription = "Switch route track",
-                    tint = palette.inkSecondary,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
-        }
-        WakeBars(
-            progress = progress,
-            bars = totalUnits.coerceIn(10, 38),
-            height = 16.dp,
-            onTickHaptic = onTickHaptic,
         )
     }
 }

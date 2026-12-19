@@ -127,7 +127,7 @@ fun MasteryRing(
                         color = palette.inkMuted,
                         fontFamily = ZenMaruFamily,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                     )
                 }
             }
@@ -158,10 +158,19 @@ fun WeeklyHabitPebbles(
         displayDays.forEach { (dayLabel, count) ->
             val fillColor = when {
                 count >= 10 -> accent
-                count > 0 -> accent.copy(alpha = 0.48f)
+                count > 0 -> accent.copy(alpha = if (palette.isDark) 0.32f else 0.44f)
                 else -> palette.canvasAlt
             }
-            val borderColor = if (count > 0) accent else palette.studyPlateBorder
+            val borderMod = if (count in 1..9) {
+                Modifier.border(1.25.dp, accent, CircleShape)
+            } else {
+                Modifier
+            }
+            val countColor = when {
+                count >= 10 && palette.isDark -> Color(0xFF06210E)
+                count >= 10 -> Color.White
+                else -> palette.inkPrimary
+            }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,19 +178,19 @@ fun WeeklyHabitPebbles(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
                         .background(fillColor)
-                        .border(1.25.dp, borderColor, CircleShape),
+                        .then(borderMod),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (count > 0) {
                         Text(
                             text = count.coerceAtMost(99).toString(),
-                            color = if (count >= 10) Color.White else palette.inkPrimary,
+                            color = countColor,
                             fontFamily = ZenMaruFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                     }

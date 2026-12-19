@@ -1,9 +1,14 @@
 package app.kana.learn.ui.lesson
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,24 +39,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.AnswerPhase
 import app.kana.learn.model.CompanionProfile
 import app.kana.learn.model.ExerciseKind
 import app.kana.learn.model.LessonMode
 import app.kana.learn.model.LessonOption
 import app.kana.learn.model.LessonSessionState
+import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.components.WashiBackground
 import app.kana.learn.ui.components.WashiPattern
+import app.kana.learn.ui.components.dampedErrorShake
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 fun LessonScreen(
@@ -85,9 +94,17 @@ fun LessonScreen(
         return
     }
 
+    val reduceMotion = LocalReduceMotion.current
     val question = session.questions.getOrNull(session.currentIndex)
     var slowMode by remember(slowAudioDefault) { mutableStateOf(slowAudioDefault) }
     var showFurigana by remember { mutableStateOf(true) }
+    var errorShakeTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(session.currentIndex, session.phase) {
+        if (session.phase == AnswerPhase.SOCRATIC_PROBE || session.phase == AnswerPhase.REVEALED_WRONG) {
+            errorShakeTrigger += 1
+        }
+    }
 
     LaunchedEffect(question?.id, audioAutoPlay) {
         val key = question?.audioKey
@@ -103,7 +120,7 @@ fun LessonScreen(
     }
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+        animationSpec = KanaSprings.smoothOrFade(reduceMotion),
         label = "lessonProgress",
     )
 
@@ -154,19 +171,42 @@ fun LessonScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .alpha(if (sheetOpen) 0.10f else 1f),
+                            .alpha(if (sheetOpen) 0.14f else 1f)
+                            .dampedErrorShake(errorShakeTrigger),
                     ) {
-                        LessonPromptStage(
-                            session = session,
-                            question = question,
-                            showFurigana = showFurigana,
-                            slowMode = slowMode,
-                            onPlayAudio = onPlayAudio,
-                            onTypedInputChange = onTypedInputChange,
-                            onSubmitTyped = onSubmitTyped,
-                            onSpeedSwipe = onSpeedSwipe,
+                        AnimatedContent(
+                            targetState = session.currentIndex to question,
+                            contentKey = { (idx, q) -> "${idx}_${q.id}" },
+                            transitionSpec = {
+                                if (reduceMotion) {
+                                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                                } else {
+                                    val forward = targetState.first >= initialState.first
+                                    val slideSpec = KanaSprings.snappyOrFade<IntOffset>(false)
+                                    val enter = slideInHorizontally(animationSpec = slideSpec) { w ->
+                                        if (forward) w / 3 else -w / 3
+                                    } + fadeIn(tween(160))
+                                    val exit = slideOutHorizontally(animationSpec = slideSpec) { w ->
+                                        if (forward) -w / 4 else w / 4
+                                    } + fadeOut(tween(130))
+                                    enter togetherWith exit
+                                }
+                            },
+                            label = "lessonPromptProgression",
                             modifier = Modifier.fillMaxSize(),
-                        )
+                        ) { (_, animatedQuestion) ->
+                            LessonPromptStage(
+                                session = session,
+                                question = animatedQuestion,
+                                showFurigana = showFurigana,
+                                slowMode = slowMode,
+                                onPlayAudio = onPlayAudio,
+                                onTypedInputChange = onTypedInputChange,
+                                onSubmitTyped = onSubmitTyped,
+                                onSpeedSwipe = onSpeedSwipe,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -221,7 +261,6 @@ private fun LessonTopBar(
     onToggleFurigana: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val tnum = TextStyle(fontFeatureSettings = "tnum")
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -233,8 +272,7 @@ private fun LessonTopBar(
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(palette.studyPlate)
-                .border(1.dp, palette.studyPlateBorder, CircleShape)
-                .clickable(onClick = onClose),
+                .clickable(role = Role.Button, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -245,7 +283,7 @@ private fun LessonTopBar(
             )
         }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -259,9 +297,7 @@ private fun LessonTopBar(
                 Text(
                     text = label,
                     color = palette.inkSecondary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp,
+                    style = KanaType.footnote,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -277,17 +313,18 @@ private fun LessonTopBar(
                     color = if (session.mode == LessonMode.SPEED_ROUND && session.speedSecondsLeft <= 10) {
                         palette.vermilion
                     } else {
-                        palette.inkMuted
+                        palette.inkSecondary
                     },
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp,
-                    style = tnum,
+                    style = KanaType.footnote.tabular(),
                 )
             }
 
             Box(
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.wakeUnlit),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(palette.wakeUnlit),
             ) {
                 val fillFrac = if (session.mode == LessonMode.SPEED_ROUND) {
                     (session.speedSecondsLeft / 60f).coerceIn(0f, 1f)
@@ -295,7 +332,11 @@ private fun LessonTopBar(
                     progress
                 }
                 Box(
-                    modifier = Modifier.fillMaxWidth(fillFrac).height(6.dp).clip(CircleShape).background(palette.vermilion),
+                    modifier = Modifier
+                        .fillMaxWidth(fillFrac)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(palette.vermilion),
                 )
             }
         }
@@ -318,9 +359,10 @@ private fun LessonTopBar(
                 Text(
                     text = "ふ",
                     color = if (showFurigana) palette.indigo else palette.inkMuted,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 14.sp,
+                    style = KanaType.subhead.copy(
+                        fontFamily = ZenMaruFamily,
+                        fontWeight = FontWeight.Black,
+                    ),
                 )
             }
         }

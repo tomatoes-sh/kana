@@ -113,6 +113,8 @@ data class DeckSummary(
     val newCount: Int,
     val totalCount: Int,
     val isCustom: Boolean = false,
+    val learningCount: Int = 0,
+    val reviewDueCount: Int = 0,
 )
 
 data class ReviewStatsSummary(
@@ -138,6 +140,15 @@ data class ReviewUiState(
     val stats: ReviewStatsSummary = ReviewStatsSummary(),
     val showStatsSheet: Boolean = false,
     val showFurigana: Boolean = true,
+    val newCount: Int = 0,
+    val learningCount: Int = 0,
+    val reviewCount: Int = 0,
+    val activeQueueBucket: String = "new",
+    val cardStageBadge: String = "",
+    val gradeActionSubtitles: Map<SrsGrade, String> = emptyMap(),
+    val nextLearningReadyAtMs: Long? = null,
+    val learningPendingCount: Int = 0,
+    val undoToastLabel: String? = null,
 )
 
 data class HomeUnitPreviewItem(

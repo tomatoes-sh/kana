@@ -3,16 +3,19 @@ package app.kana.learn.ui.capsules
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,17 +26,102 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.model.StudyTrack
+import app.kana.learn.ui.components.DarumaEyeCanvas
+import app.kana.learn.ui.components.InsetGroupedSection
 import app.kana.learn.ui.components.KanaAssetImage
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.tabular
+
+@Composable
+internal fun GoalDarumaGallerySection(
+    activeTrack: StudyTrack,
+    completedUnitCount: Int,
+    darumaEyesByTrack: Map<String, Int>,
+) {
+    val palette = KanaThemeTokens.palette
+    val resolvedEyes: Map<String, Int> = StudyTrack.entries.associate { track ->
+        val explicit = darumaEyesByTrack[track.code]
+        val inferred = when {
+            explicit != null -> explicit.coerceIn(0, 2)
+            track == activeTrack && completedUnitCount > 0 -> 1
+            else -> 0
+        }
+        track.code to inferred
+    }
+    val completedDarumas = resolvedEyes.values.count { it >= 2 }
+    val innerRadius = concentricRadius(18.dp, 6.dp)
+
+    InsetGroupedSection(
+        header = "Goal Daruma",
+        headerTrailing = {
+            Text(
+                text = "$completedDarumas / ${StudyTrack.entries.size} finished",
+                color = palette.inkMuted,
+                style = KanaType.footnote.tabular(),
+            )
+        },
+        footer = "Start a study track to paint the left sumi eye. Complete every unit in that track to paint both eyes.",
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(StudyTrack.entries, key = { it.code }) { track ->
+                val eyes = resolvedEyes[track.code] ?: 0
+                val isCurrent = track == activeTrack
+                val tileBg = when {
+                    eyes >= 2 -> palette.amberSoft
+                    isCurrent -> palette.vermilionSoft
+                    else -> palette.canvasAlt
+                }
+                val eyeLabel = when (eyes) {
+                    2 -> "2/2 · Done"
+                    1 -> "1/2 · Active"
+                    else -> "0/2 · Blank"
+                }
+                val eyeColor = when {
+                    eyes >= 2 -> palette.amber
+                    isCurrent -> palette.vermilion
+                    else -> palette.inkSecondary
+                }
+
+                Column(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(tileBg)
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    DarumaEyeCanvas(
+                        eyesPainted = eyes,
+                        trackLabel = track.label,
+                        size = 72.dp,
+                        animateLatestEye = true,
+                    )
+                    Text(
+                        text = eyeLabel,
+                        color = eyeColor,
+                        style = KanaType.caption1.copy(fontWeight = FontWeight.Bold).tabular(),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun BadgeCapsuleSlot(
@@ -44,34 +132,35 @@ internal fun BadgeCapsuleSlot(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val shape = RoundedCornerShape(16.dp)
-    val bg = if (unlocked) palette.studyPlate else palette.canvasAlt
-    val border = when {
-        selected -> palette.vermilion
-        unlocked -> palette.studyPlateBorder
-        else -> palette.divider
+    val shape = RoundedCornerShape(18.dp)
+    val bg = when {
+        selected -> palette.vermilionSoft
+        unlocked -> palette.studyPlate
+        palette.isDark -> palette.studyPlate
+        else -> palette.canvasAlt
+    }
+    val wellBg = when {
+        selected -> palette.studyPlate
+        unlocked -> palette.amberSoft.copy(alpha = 0.65f)
+        palette.isDark -> palette.canvasAlt
+        else -> palette.studyPlate
     }
 
     Column(
         modifier = modifier
+            .defaultMinSize(minHeight = 104.dp)
             .clip(shape)
             .background(bg)
-            .border(width = if (selected) 1.75.dp else 1.dp, color = border, shape = shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 7.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(54.dp)
                 .clip(CircleShape)
-                .background(if (unlocked) palette.amberSoft.copy(alpha = 0.55f) else palette.canvas)
-                .border(
-                    width = 1.dp,
-                    color = if (unlocked) palette.amber.copy(alpha = 0.35f) else palette.divider,
-                    shape = CircleShape,
-                ),
+                .background(wellBg),
             contentAlignment = Alignment.Center,
         ) {
             KanaAssetImage(
@@ -81,16 +170,19 @@ internal fun BadgeCapsuleSlot(
                 cornerRadius = 22.dp,
                 lockedSilhouette = !unlocked,
                 fallbackLabel = badge.title.take(2),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(44.dp),
             )
         }
         Text(
             text = badge.title,
-            color = if (unlocked) palette.inkPrimary else palette.inkMuted,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            lineHeight = 13.5.sp,
+            color = when {
+                selected -> palette.vermilion
+                unlocked -> palette.inkPrimary
+                else -> palette.inkSecondary
+            },
+            style = KanaType.caption1.copy(
+                fontWeight = if (selected || unlocked) FontWeight.Bold else FontWeight.Medium,
+            ),
             minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -102,26 +194,24 @@ internal fun BadgeCapsuleSlot(
 @Composable
 internal fun ChapterStickerShelfRow(unlockedStickers: Set<String>) {
     val palette = KanaThemeTokens.palette
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Chapter stickers",
-                color = palette.inkPrimary,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                color = palette.inkSecondary,
+                style = KanaType.footnote,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = "${unlockedStickers.size} / ${KanaAssets.CHAPTER_STICKERS.size}",
                 color = palette.inkMuted,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = KanaType.footnote.tabular(),
             )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,16 +219,11 @@ internal fun ChapterStickerShelfRow(unlockedStickers: Set<String>) {
                 val unlocked = stickerName in unlockedStickers
                 Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(if (unlocked) palette.studyPlate else palette.canvasAlt)
-                        .border(
-                            1.dp,
-                            if (unlocked) palette.studyPlateBorder else palette.divider,
-                            RoundedCornerShape(16.dp),
-                        )
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     KanaAssetImage(
                         drawableName = stickerName,
@@ -147,15 +232,12 @@ internal fun ChapterStickerShelfRow(unlockedStickers: Set<String>) {
                         cornerRadius = 10.dp,
                         lockedSilhouette = !unlocked,
                         fallbackLabel = "Ch ${idx + 1}",
-                        modifier = Modifier.size(54.dp),
+                        modifier = Modifier.size(56.dp),
                     )
                     Text(
                         text = "Ch ${idx + 1}",
-                        color = if (unlocked) palette.inkPrimary else palette.inkMuted,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        color = if (unlocked) palette.inkPrimary else palette.inkSecondary,
+                        style = KanaType.caption1.copy(fontWeight = FontWeight.Bold).tabular(),
                     )
                 }
             }
@@ -176,7 +258,7 @@ fun buildShareableProgressText(
     append("Streak: $streakDays day")
     if (streakDays != 1) append("s")
     append("\n")
-    append("Capsules: $badgeCount/${KanaAssets.BADGES.size} badges, $stickerCount/${KanaAssets.CHAPTER_STICKERS.size} stickers")
+    append("Keepsakes: $badgeCount/${KanaAssets.BADGES.size} badges, $stickerCount/${KanaAssets.CHAPTER_STICKERS.size} stickers")
 }
 
 internal fun launchShareProgressIntent(context: Context, shareText: String) {

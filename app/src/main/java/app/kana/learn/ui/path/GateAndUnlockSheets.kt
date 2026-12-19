@@ -2,18 +2,18 @@ package app.kana.learn.ui.path
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -34,23 +35,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.kana.learn.model.GateProgressStatus
+import app.kana.learn.model.StudyTrack
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
+import app.kana.learn.ui.components.DarumaEyeCanvas
 import app.kana.learn.ui.components.HankoStamp
+import app.kana.learn.ui.components.IosSheetGrabber
 import app.kana.learn.ui.components.KanaAssetImage
 import app.kana.learn.ui.components.SpringKeycap
 import app.kana.learn.ui.components.StudyPlate
 import app.kana.learn.ui.components.ToriiGateBadge
 import app.kana.learn.ui.components.WakeBars
+import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -63,66 +69,71 @@ fun ToriiGateDetailSheet(
     onDismiss: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val isKatakana = gateKind == PathGateKind.KATAKANA
+    val unlocked = if (isKatakana) gateStatus.katakanaUnlocked else gateStatus.crossScriptUnlocked
     val readyRatio = (gateStatus.hiraganaReadyCount.toFloat() / gateStatus.hiraganaTotalRequired.coerceAtLeast(1))
         .coerceIn(0f, 1f)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { IosSheetGrabber(verticalPadding = 10.dp) },
         containerColor = palette.canvas,
         contentColor = palette.inkPrimary,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
+            AdaptiveAccessibilityRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = if (isKatakana) "Katakana Torii Gate" else "Cross-Script Torii Gate",
-                    color = palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 19.sp,
-                )
-                ToriiGateBadge(
-                    unlocked = if (isKatakana) gateStatus.katakanaUnlocked else gateStatus.crossScriptUnlocked,
-                    label = if ((if (isKatakana) gateStatus.katakanaUnlocked else gateStatus.crossScriptUnlocked)) "Open" else "Locked",
-                )
-            }
+                horizontalSpacing = 12.dp,
+                verticalSpacing = 8.dp,
+                leadingContent = {
+                    Text(
+                        text = if (isKatakana) "Katakana Torii Gate" else "Cross-Script Torii Gate",
+                        color = palette.inkPrimary,
+                        style = KanaType.title2,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
+                trailingContent = {
+                    ToriiGateBadge(
+                        unlocked = unlocked,
+                        label = if (unlocked) "Open" else "Locked",
+                    )
+                },
+            )
 
-            StudyPlate(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudyPlate(
+                elevated = false,
+                borderColor = Color.Transparent,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(16.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (isKatakana) {
-                            "${gateStatus.hiraganaReadyCount} of ${gateStatus.hiraganaTotalRequired} Hiragana A+B at L4+"
+                            "${gateStatus.hiraganaReadyCount} of ${gateStatus.hiraganaTotalRequired} Hiragana at L4+"
                         } else {
                             "Requires Katakana unlocked and mastered at L4+"
                         },
                         color = palette.inkPrimary,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = KanaType.headline.tabular(),
                     )
                     if (isKatakana) {
-                        WakeBars(progress = readyRatio, bars = 24, height = 16.dp)
+                        WakeBars(progress = readyRatio, bars = 24, height = 18.dp)
                     }
                     Text(
                         text = "Gate rules: shuffled check across all 71 base and voiced glyphs, 95% accuracy or higher, median speed under 3.0s.",
                         color = palette.inkSecondary,
-                        fontFamily = ZenKakuFamily,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        style = KanaType.subhead,
                     )
                 }
             }
@@ -132,18 +143,20 @@ fun ToriiGateDetailSheet(
                 enabled = isKatakana && gateStatus.canAttemptGateNow,
                 containerColor = palette.vermilion,
                 contentColor = Color.White,
-                borderColor = palette.vermilion,
-                cornerRadius = 16.dp,
+                borderColor = Color.Transparent,
+                cornerRadius = 999.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
                 Text(
-                    text = if (isKatakana && gateStatus.canAttemptGateNow) "Start Gate" else "Reach 71 Hiragana L4+ to unlock",
+                    text = if (isKatakana && gateStatus.canAttemptGateNow) {
+                        "Start Katakana Gate"
+                    } else {
+                        "Reach 71 Hiragana L4+ to unlock"
+                    },
                     color = Color.White,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.5.sp,
+                    style = KanaType.headline,
                     maxLines = 1,
                 )
             }
@@ -152,8 +165,8 @@ fun ToriiGateDetailSheet(
                 onClick = onStartSkipCheck,
                 containerColor = palette.studyPlate,
                 contentColor = palette.indigo,
-                borderColor = palette.indigo.copy(alpha = 0.36f),
-                cornerRadius = 16.dp,
+                borderColor = Color.Transparent,
+                cornerRadius = 999.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -161,9 +174,7 @@ fun ToriiGateDetailSheet(
                 Text(
                     text = "30-prompt skip check",
                     color = palette.indigo,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
             }
@@ -177,9 +188,18 @@ fun MilestoneUnlockDialog(
     title: String,
     body: String,
     onDismiss: () -> Unit,
+    trackCode: String = StudyTrack.KANA.code,
+    initialDarumaEyes: Int = 1,
+    onPaintRightEye: ((String) -> Unit)? = null,
 ) {
     val palette = KanaThemeTokens.palette
     val reduceMotion = LocalReduceMotion.current
+    val outerRadius = 26.dp
+    val darumaCardRadius = concentricRadius(outerRadius, 10.dp)
+    val trackLabel = StudyTrack.entries.firstOrNull { it.code == trackCode }?.label ?: trackCode
+    var paintedEyes by remember(trackCode, initialDarumaEyes) {
+        mutableIntStateOf(initialDarumaEyes.coerceIn(1, 2))
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -188,21 +208,24 @@ fun MilestoneUnlockDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             StudyPlate(
                 modifier = Modifier.fillMaxWidth(),
-                elevated = true,
-                cornerRadius = 26.dp,
+                elevated = false,
+                borderColor = Color.Transparent,
+                cornerRadius = outerRadius,
                 contentPadding = PaddingValues(0.dp),
             ) {
-                Column {
-                    // Full-bleed celebratory milestone illustration + confetti + spring HankoStamp
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    // Celebratory milestone art + confetti + spring HankoStamp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(210.dp),
+                            .height(192.dp),
                     ) {
                         KanaAssetImage(
                             drawableName = drawableName,
@@ -217,7 +240,7 @@ fun MilestoneUnlockDialog(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color.Transparent, Color(0x8A10131C)),
+                                        listOf(Color.Transparent, Color(0x80000000)),
                                     ),
                                 ),
                         )
@@ -226,7 +249,7 @@ fun MilestoneUnlockDialog(
                         }
                         HankoStamp(
                             text = "合格",
-                            size = 62.dp,
+                            size = 60.dp,
                             animateIn = true,
                             rotationDeg = -10f,
                             modifier = Modifier
@@ -237,38 +260,116 @@ fun MilestoneUnlockDialog(
 
                     Column(
                         modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Text(
-                            text = title,
-                            color = palette.inkPrimary,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 21.sp,
-                        )
-                        Text(
-                            text = body,
-                            color = palette.inkSecondary,
-                            fontFamily = ZenKakuFamily,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = title,
+                                color = palette.inkPrimary,
+                                style = KanaType.title2,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Text(
+                                text = body,
+                                color = palette.inkSecondary,
+                                style = KanaType.subhead,
+                            )
+                        }
+
+                        // Interactive Goal Daruma right-eye painting celebration block
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(darumaCardRadius))
+                                .background(palette.canvasAlt)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AdaptiveAccessibilityRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalSpacing = 14.dp,
+                                verticalSpacing = 10.dp,
+                                leadingContent = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = if (paintedEyes >= 2) {
+                                                "Daruma complete"
+                                            } else {
+                                                "Paint the right eye"
+                                            },
+                                            color = if (paintedEyes >= 2) palette.matcha else palette.inkPrimary,
+                                            style = KanaType.headline,
+                                        )
+                                        Text(
+                                            text = if (paintedEyes >= 2) {
+                                                "Both sumi eyes and gold crane brows are sealed for $trackLabel."
+                                            } else {
+                                                "Brush the second sumi eye to seal your $trackLabel milestone."
+                                            },
+                                            color = palette.inkSecondary,
+                                            style = KanaType.subhead,
+                                        )
+                                    }
+                                },
+                                trailingContent = {
+                                    DarumaEyeCanvas(
+                                        eyesPainted = paintedEyes,
+                                        trackLabel = trackLabel,
+                                        size = 78.dp,
+                                        animateLatestEye = true,
+                                    )
+                                },
+                            )
+
+                            if (paintedEyes < 2 && onPaintRightEye != null) {
+                                SpringKeycap(
+                                    onClick = {
+                                        paintedEyes = 2
+                                        onPaintRightEye(trackCode)
+                                    },
+                                    containerColor = palette.vermilion,
+                                    contentColor = Color.White,
+                                    borderColor = Color.Transparent,
+                                    cornerRadius = 999.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                ) {
+                                    Text(
+                                        text = "Paint right eye",
+                                        color = Color.White,
+                                        style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                        }
+
                         SpringKeycap(
                             onClick = onDismiss,
-                            containerColor = palette.vermilion,
-                            contentColor = Color.White,
-                            borderColor = palette.vermilion,
-                            cornerRadius = 16.dp,
+                            containerColor = if (paintedEyes >= 2 || onPaintRightEye == null) {
+                                palette.vermilion
+                            } else {
+                                palette.canvasAlt
+                            },
+                            contentColor = if (paintedEyes >= 2 || onPaintRightEye == null) {
+                                Color.White
+                            } else {
+                                palette.inkPrimary
+                            },
+                            borderColor = Color.Transparent,
+                            cornerRadius = 999.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
                         ) {
                             Text(
                                 text = "Continue",
-                                color = Color.White,
-                                fontFamily = ZenMaruFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                color = if (paintedEyes >= 2 || onPaintRightEye == null) {
+                                    Color.White
+                                } else {
+                                    palette.inkPrimary
+                                },
+                                style = KanaType.headline,
                             )
                         }
                     }

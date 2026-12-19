@@ -2,6 +2,7 @@ package app.kana.learn
 
 import app.kana.learn.audio.FoleySound
 import app.kana.learn.audio.HapticCue
+import app.kana.learn.engine.AntiSerialShuffler
 import app.kana.learn.engine.DiagnosticAnswer
 import app.kana.learn.engine.Fsrs5Engine
 import app.kana.learn.engine.GateAnswer
@@ -18,7 +19,11 @@ import app.kana.learn.model.LessonSessionState
 import app.kana.learn.model.ScriptType
 import app.kana.learn.model.SrsCard
 import app.kana.learn.model.SrsState
+import app.kana.learn.model.StudyTrack
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 class KanaViewModelLessonOps(private val vm: KanaViewModel) {
 
@@ -227,7 +232,8 @@ class KanaViewModelLessonOps(private val vm: KanaViewModel) {
     ): Boolean {
         val cid = q.targetCharId ?: return false
         val now = System.currentTimeMillis()
-        val existing = vm.db.loadAllMastery()[cid] ?: MasteryEngine.createInitialMastery(cid)
+        val todayKey = MasteryEngine.getLocalDayKey(now)
+        val existing = vm._uiState.value.masteryByCharId[cid] ?: MasteryEngine.createInitialMastery(cid)
         val outcome = MasteryEngine.applyOutcome(
             existing = existing,
             input = MasteryUpdateInput(
@@ -240,24 +246,33 @@ class KanaViewModelLessonOps(private val vm: KanaViewModel) {
                 nowMs = now,
             ),
         )
-        vm.db.upsertMastery(outcome.record)
-        outcome.confusionEntry?.let { vm.db.recordConfusion(it.shownId, it.pickedId, now) }
+        vm._uiState.update { st ->
+            st.copy(masteryByCharId = st.masteryByCharId + (cid to outcome.record))
+        }
 
-        val cardId = "kana_$cid"
         val ch = vm.repo.kanaById[cid]
-        val card = vm.db.getSrsCard(cardId) ?: SrsCard(
-            id = cardId,
-            deckId = "kana",
-            state = SrsState.NEW.id,
-            dueAt = now,
-            frontText = ch?.glyph ?: q.heroGlyph,
-            readingText = ch?.romaji.orEmpty(),
-            backText = ch?.romaji.orEmpty(),
-            exampleJp = ch?.socratic?.visualCue.orEmpty(),
-            wordAudio = ch?.glyph.orEmpty(),
-        )
         val grade = Fsrs5Engine.deriveAutoGrade(correct, elapsedMs, hadSocratic)
-        vm.db.upsertSrsCard(Fsrs5Engine.scheduleCard(card, grade, now))
+        vm.runDbMutation(refreshAfter = false) {
+            vm.db.upsertMastery(outcome.record)
+            outcome.confusionEntry?.let { vm.db.recordConfusion(it.shownId, it.pickedId, now) }
+
+            val cardId = "kana_$cid"
+            val card = vm.db.getSrsCard(cardId) ?: SrsCard(
+                id = cardId,
+                deckId = "kana",
+                state = SrsState.NEW.id,
+                dueAt = now,
+                frontText = ch?.glyph ?: q.heroGlyph,
+                readingText = ch?.romaji.orEmpty(),
+                backText = ch?.romaji.orEmpty(),
+                exampleJp = ch?.socratic?.visualCue.orEmpty(),
+                wordAudio = ch?.glyph.orEmpty(),
+                noteId = "note_kana_$cid",
+                cardOrd = 0,
+                queueOrd = vm.db.getMaxQueueOrd("kana") + 1,
+            )
+            vm.db.upsertSrsCard(Fsrs5Engine.scheduleCard(card, grade, now, todayDayKey = todayKey))
+        }
         return outcome.shouldPromptMnemonic
     }
 
@@ -328,101 +343,195 @@ class KanaViewModelLessonOps(private val vm: KanaViewModel) {
         val todayKey = MasteryEngine.getLocalDayKey(now)
 
         if (session.mode == LessonMode.DIAGNOSTIC) {
-            val outcome = SessionBuilders.computeDiagnosticSummary(vm.diagnosticAnswers, vm.db.loadAllMastery(), now)
-            vm.db.upsertMasteryBatch(outcome.updatedMastery.values.toList())
-            outcome.confusionEntries.forEach { vm.db.recordConfusion(it.shownId, it.pickedId, now) }
-            val settings = vm.db.loadSettings().copy(onboardingDone = true)
-            vm.db.saveSettings(settings)
-            vm.playFoleyAndHaptic(FoleySound.LANDED, HapticCue.COMPLETE)
-            vm._uiState.update { it.copy(activeLesson = null, lastDiagnostic = outcome.summary) }
-            vm.refreshFromDb()
+            val answersCopy = vm.diagnosticAnswers.toList()
+            vm.runDbSuspend {
+                val outcome = withContext(Dispatchers.IO) {
+                    val result = SessionBuilders.computeDiagnosticSummary(answersCopy, vm.db.loadAllMastery(), now)
+                    vm.db.upsertMasteryBatch(result.updatedMastery.values.toList())
+                    result.confusionEntries.forEach { vm.db.recordConfusion(it.shownId, it.pickedId, now) }
+                    val settings = vm.db.loadSettings().copy(onboardingDone = true)
+                    vm.db.saveSettings(settings)
+                    result
+                }
+                vm.playFoleyAndHaptic(FoleySound.LANDED, HapticCue.COMPLETE)
+                vm._uiState.update { it.copy(activeLesson = null, lastDiagnostic = outcome.summary) }
+                vm.refreshFromDbLocked()
+            }
             return
         }
 
-        val unlockedBadges = mutableListOf<String>()
-        val existingBadges = vm.db.loadUnlockedBadges()
-        fun earnBadge(id: String) {
-            if (id !in existingBadges) {
-                vm.db.unlockBadge(id, now)
-                unlockedBadges += id
-            }
-        }
+        val gateAnswersCopy = vm.gateAnswers.toList()
+        vm.runDbSuspend {
+            val summary = withContext(Dispatchers.IO) {
+                val unlockedBadges = mutableListOf<String>()
+                val existingBadges = vm.db.loadUnlockedBadges()
+                fun earnBadge(id: String) {
+                    if (id !in existingBadges && id !in unlockedBadges) {
+                        vm.db.unlockBadge(id, now)
+                        unlockedBadges += id
+                    }
+                }
 
-        var gatePassed: Boolean? = null
-        var milestoneDrawable: String? = null
-        var milestoneTitle: String? = null
-        var milestoneBody: String? = null
+                var gatePassed: Boolean? = null
+                var milestoneDrawable: String? = null
+                var milestoneTitle: String? = null
+                var milestoneBody: String? = null
 
-        if (session.mode == LessonMode.KATAKANA_GATE) {
-            val eval = SessionBuilders.evaluateGateSession(vm.gateAnswers)
-            gatePassed = eval.passed
-            if (eval.passed) {
-                val cur = vm.db.loadSettings()
-                vm.db.saveSettings(cur.copy(katakanaUnlocked = true))
-                earnBadge("hiragana_gate")
-                milestoneDrawable = KanaAssets.UNLOCK_KATAKANA
-                milestoneTitle = "Katakana Gate Open"
-                milestoneBody = "${eval.scorePct.toInt()}% at ${String.format("%.1fs", eval.medianMs / 1000.0)} median. Katakana units are now unlocked."
-            }
-        }
+                if (session.mode == LessonMode.KATAKANA_GATE) {
+                    val eval = SessionBuilders.evaluateGateSession(gateAnswersCopy)
+                    gatePassed = eval.passed
+                    if (eval.passed) {
+                        val cur = vm.db.loadSettings()
+                        vm.db.saveSettings(cur.copy(katakanaUnlocked = true))
+                        earnBadge("hiragana_gate")
+                        milestoneDrawable = KanaAssets.UNLOCK_KATAKANA
+                        milestoneTitle = "Katakana Gate Open"
+                        milestoneBody = "${eval.scorePct.toInt()}% at ${String.format(Locale.US, "%.1fs", eval.medianMs / 1000.0)} median. Katakana units are now unlocked."
+                    }
+                }
 
-        val enrolledLabels = mutableListOf<Pair<String, String>>()
-        session.unitId?.let { uid ->
-            vm.db.markUnitCompleted(uid, now)
-            earnBadge("first_hanko")
-            vm.repo.jlptUnitById[uid]?.let { ju ->
-                val cards = SessionBuilders.enrollCardsForJlptUnit(ju, vm.repo, now)
-                vm.db.upsertSrsCards(cards)
-                cards.forEach { c -> enrolledLabels += (c.frontText to c.backText) }
-            }
-        }
+                val enrolledLabels = mutableListOf<Pair<String, String>>()
+                var completedTrackCode: String? = null
+                session.unitId?.let { uid ->
+                    vm.db.markUnitCompleted(uid, now)
+                    earnBadge("first_hanko")
 
-        val sticker = KanaAssets.stickerForChapter(session.chapterIndex)
-        val hadSticker = sticker in vm.db.loadUnlockedStickers()
-        if (!hadSticker && session.unitId != null) vm.db.unlockSticker(sticker, now)
+                    vm.repo.kanaUnitById[uid]?.let { ku ->
+                        completedTrackCode = StudyTrack.KANA.code
+                        val practicedIds = (ku.charIds + session.questions.mapNotNull { it.targetCharId }).distinct()
+                        val practicedChars = practicedIds.mapNotNull { vm.repo.kanaById[it] }
+                        val shuffled = AntiSerialShuffler.antiSerialShuffle(practicedChars)
+                        val baseOrd = vm.db.getMaxQueueOrd("kana") + 1
+                        val kanaCards = shuffled.mapIndexed { idx, ch ->
+                            SrsCard(
+                                id = "kana_${ch.id}",
+                                deckId = "kana",
+                                state = SrsState.NEW.id,
+                                dueAt = now,
+                                frontText = ch.glyph,
+                                readingText = ch.romaji,
+                                backText = ch.romaji,
+                                exampleJp = ch.socratic.visualCue,
+                                wordAudio = ch.glyph,
+                                noteId = "note_kana_${ch.id}",
+                                cardOrd = 0,
+                                queueOrd = baseOrd + idx,
+                            )
+                        }
+                        vm.db.insertSrsCardsIgnore(kanaCards)
+                        kanaCards.forEach { c -> enrolledLabels += (c.frontText to c.backText) }
+                    }
 
-        val medianMs = MasteryEngine.computeMedian(session.responseTimesMs) ?: 0L
-        if (medianMs in 1L..1999L && session.wrongCount == 0) earnBadge("sub_2s")
-        if (session.mode == LessonMode.LEECH_DRILL && session.wrongCount == 0) earnBadge("leech_tamer")
-        if (session.mode == LessonMode.KANA_UNIT && session.wrongCount == 0) earnBadge("lookalike_sniper")
+                    vm.repo.jlptUnitById[uid]?.let { ju ->
+                        completedTrackCode = ju.level
+                        val deckId = "jlpt_${ju.level.lowercase()}"
+                        val baseOrd = vm.db.getMaxQueueOrd(deckId) + 1
+                        val rawCards = SessionBuilders.enrollCardsForJlptUnit(ju, vm.repo, now)
+                        val enrichedCards = rawCards.mapIndexed { idx, card ->
+                            val noteId = when {
+                                card.id in vm.repo.kanjiById -> "note_kanji_${card.id}"
+                                card.id in vm.repo.grammarById -> "note_grammar_${card.id}"
+                                card.id in vm.repo.vocabById -> "note_vocab_${card.id}"
+                                else -> "note_vocab_${card.id}"
+                            }
+                            card.copy(
+                                noteId = noteId,
+                                cardOrd = 0,
+                                queueOrd = baseOrd + idx,
+                            )
+                        }
+                        vm.db.insertSrsCardsIgnore(enrichedCards)
+                        enrichedCards.forEach { c -> enrolledLabels += (c.frontText to c.backText) }
+                    }
+                }
 
-        // Streak & daily sessions update
-        val curSettings = vm.db.loadSettings()
-        val sameDay = curSettings.sessionsTodayKey == todayKey
-        val nextStreak = when {
-            curSettings.lastStudyDay == todayKey -> curSettings.streakDays.coerceAtLeast(1)
-            else -> curSettings.streakDays + 1
-        }
-        if (nextStreak >= 3) earnBadge("streak_3")
-        if (nextStreak >= 7) earnBadge("streak_7")
-        val earnedXp = session.correctCount * 10 + 25
-        vm.db.saveSettings(
-            curSettings.copy(
-                streakDays = nextStreak,
-                lastStudyDay = todayKey,
-                sessionsToday = if (sameDay) curSettings.sessionsToday + 1 else 1,
-                sessionsTodayKey = todayKey,
-                totalXp = curSettings.totalXp + earnedXp,
-            ),
-        )
+                val sticker = KanaAssets.stickerForChapter(session.chapterIndex)
+                val hadSticker = sticker in vm.db.loadUnlockedStickers()
+                if (!hadSticker && session.unitId != null) vm.db.unlockSticker(sticker, now)
 
-        vm.playFoleyAndHaptic(FoleySound.HANKO, HapticCue.HANKO)
-        vm.playFoleyAndHaptic(FoleySound.LANDED, HapticCue.COMPLETE)
+                val medianMs = MasteryEngine.computeMedian(session.responseTimesMs) ?: 0L
+                if (medianMs in 1L..1999L && session.wrongCount == 0) earnBadge("sub_2s")
+                if (session.mode == LessonMode.LEECH_DRILL && session.wrongCount == 0) earnBadge("leech_tamer")
+                if (session.mode == LessonMode.KANA_UNIT && session.wrongCount == 0) earnBadge("lookalike_sniper")
 
-        vm._uiState.update {
-            it.copy(
-                activeLesson = session.copy(
-                    finished = true,
+                // Streak, daily sessions, and Daruma eye progression
+                val curSettings = vm.db.loadSettings()
+                val sameDay = curSettings.sessionsTodayKey == todayKey
+                val nextStreak = when {
+                    curSettings.lastStudyDay == todayKey -> curSettings.streakDays.coerceAtLeast(1)
+                    else -> curSettings.streakDays + 1
+                }
+                if (nextStreak >= 3) earnBadge("streak_3")
+                if (nextStreak >= 7) earnBadge("streak_7")
+                val earnedXp = session.correctCount * 10 + 25
+
+                val completedIds = vm.db.loadCompletedUnitIds()
+                val nextDarumaEyes = curSettings.darumaEyesByTrack.toMutableMap()
+                completedTrackCode?.let { trackCode ->
+                    val trackUnitIds = if (trackCode == StudyTrack.KANA.code) {
+                        vm.repo.kanaCatalog.pathUnits.map { it.id }
+                    } else {
+                        vm.repo.jlptUnitsByLevel[trackCode].orEmpty().map { it.id }
+                    }
+                    val allDone = trackUnitIds.isNotEmpty() && trackUnitIds.all { it in completedIds }
+                    val existingEyes = nextDarumaEyes[trackCode] ?: 0
+                    nextDarumaEyes[trackCode] = when {
+                        allDone -> 2
+                        existingEyes < 1 -> 1
+                        else -> existingEyes
+                    }
+                }
+
+                vm.db.saveSettings(
+                    curSettings.copy(
+                        streakDays = nextStreak,
+                        lastStudyDay = todayKey,
+                        sessionsToday = if (sameDay) curSettings.sessionsToday + 1 else 1,
+                        sessionsTodayKey = todayKey,
+                        totalXp = curSettings.totalXp + earnedXp,
+                        darumaEyesByTrack = nextDarumaEyes,
+                    ),
+                )
+
+                FinishLessonResult(
                     gatePassed = gatePassed,
-                    newlyUnlockedBadgeIds = unlockedBadges,
-                    newlyUnlockedSticker = if (!hadSticker && session.unitId != null) sticker else null,
-                    enrolledCardLabels = enrolledLabels,
-                ),
-                milestoneUnlockDrawable = milestoneDrawable,
-                milestoneUnlockTitle = milestoneTitle,
-                milestoneUnlockBody = milestoneBody,
-            )
+                    unlockedBadges = unlockedBadges,
+                    newSticker = if (!hadSticker && session.unitId != null) sticker else null,
+                    enrolledLabels = enrolledLabels,
+                    milestoneDrawable = milestoneDrawable,
+                    milestoneTitle = milestoneTitle,
+                    milestoneBody = milestoneBody,
+                )
+            }
+
+            vm.playFoleyAndHaptic(FoleySound.HANKO, HapticCue.HANKO)
+            vm.playFoleyAndHaptic(FoleySound.LANDED, HapticCue.COMPLETE)
+
+            vm._uiState.update {
+                it.copy(
+                    activeLesson = session.copy(
+                        finished = true,
+                        gatePassed = summary.gatePassed,
+                        newlyUnlockedBadgeIds = summary.unlockedBadges,
+                        newlyUnlockedSticker = summary.newSticker,
+                        enrolledCardLabels = summary.enrolledLabels,
+                    ),
+                    milestoneUnlockDrawable = summary.milestoneDrawable,
+                    milestoneUnlockTitle = summary.milestoneTitle,
+                    milestoneUnlockBody = summary.milestoneBody,
+                )
+            }
+            vm.refreshFromDbLocked()
         }
-        vm.refreshFromDb()
     }
+
+    private data class FinishLessonResult(
+        val gatePassed: Boolean?,
+        val unlockedBadges: List<String>,
+        val newSticker: String?,
+        val enrolledLabels: List<Pair<String, String>>,
+        val milestoneDrawable: String?,
+        val milestoneTitle: String?,
+        val milestoneBody: String?,
+    )
 }

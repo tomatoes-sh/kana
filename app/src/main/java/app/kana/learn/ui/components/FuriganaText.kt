@@ -12,10 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
@@ -207,7 +210,7 @@ fun FuriganaText(
     FlowRow(
         modifier = modifier,
         horizontalArrangement = if (centerAligned) Arrangement.Center else Arrangement.Start,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         clusters.forEach { cluster ->
             if (cluster.trailingPunct.isEmpty()) {
@@ -220,9 +223,13 @@ fun FuriganaText(
                     furiganaColor = furiganaColor,
                     highlightColor = highlightColor,
                     fontWeight = fontWeight,
+                    modifier = Modifier.align(Alignment.Bottom),
                 )
             } else {
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(
+                    modifier = Modifier.align(Alignment.Bottom),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     RubyTokenColumn(
                         token = cluster.primary,
                         resolvedFamily = resolvedFamily,
@@ -261,34 +268,48 @@ private fun RubyTokenColumn(
     furiganaColor: Color,
     highlightColor: Color,
     fontWeight: FontWeight,
+    modifier: Modifier = Modifier,
 ) {
     val baseColor = if (token.highlighted) highlightColor else color
     val baseWeight = if (token.highlighted) FontWeight.Bold else fontWeight
+    val tightPlatformStyle = remember {
+        TextStyle(
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Center,
+                trim = LineHeightStyle.Trim.Both,
+            ),
+        )
+    }
+
     Column(
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Text(
-            text = token.reading ?: " ",
-            color = if (token.reading != null) {
-                if (token.highlighted) highlightColor.copy(alpha = 0.85f) else furiganaColor
-            } else {
-                Color.Transparent
-            },
-            fontFamily = resolvedFamily,
-            fontSize = furiganaFontSize,
-            letterSpacing = (-0.4).sp,
-            lineHeight = (furiganaFontSize.value * 1.1f).sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
+        val reading = token.reading
+        if (!reading.isNullOrEmpty()) {
+            val tightSpacing = if (reading.length > token.base.length * 2) (-0.7).sp else (-0.4).sp
+            Text(
+                text = reading,
+                color = if (token.highlighted) highlightColor.copy(alpha = 0.85f) else furiganaColor,
+                fontFamily = resolvedFamily,
+                fontSize = furiganaFontSize,
+                letterSpacing = tightSpacing,
+                lineHeight = (furiganaFontSize.value * 1.0f).sp,
+                fontWeight = FontWeight.Medium,
+                style = tightPlatformStyle,
+                maxLines = 1,
+            )
+        }
         Text(
             text = token.base,
             color = baseColor,
             fontFamily = resolvedFamily,
             fontSize = fontSize,
-            lineHeight = (fontSize.value * 1.18f).sp,
+            lineHeight = (fontSize.value * 1.08f).sp,
             fontWeight = baseWeight,
+            style = tightPlatformStyle,
             maxLines = 1,
         )
     }

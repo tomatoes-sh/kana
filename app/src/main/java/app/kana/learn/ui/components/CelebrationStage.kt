@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +91,7 @@ private fun canPlayBundledVideo(
 fun CelebrationStage(
     modifier: Modifier = Modifier,
     videoAssetPath: String = KanaAssets.VIDEO_CELEBRATE_KOKO,
-    posterDrawableName: String = KanaAssets.CAST_KOKO_CHEER,
+    posterDrawableName: String = KanaAssets.CELEBRATE_POSTER_KOKO,
     stampText: String = "済",
     title: String = "",
     subtitle: String = "",
@@ -113,8 +112,7 @@ fun CelebrationStage(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(palette.studyPlate)
-            .border(1.25.dp, palette.studyPlateBorder, shape),
+            .background(palette.studyPlate),
     ) {
         Box(
             modifier = Modifier

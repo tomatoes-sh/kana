@@ -13,19 +13,53 @@ internal object KanaDbSchema {
         "user_settings",
     )
 
-    val SCHEMA_STATEMENTS = listOf(
+    const val SRS_CARD_COLUMNS =
+        "id, deck_id, note_id, card_ord, queue_ord, state, step_index, " +
+            "stability, difficulty, elapsed_days, scheduled_days, reps, lapses, " +
+            "due_at, last_review_at, introduced_day, buried_until_day, suspended, is_leech, flag, " +
+            "front_text, reading_text, back_text, example_jp, example_reading, example_en, word_audio, sentence_audio"
+
+    const val CREATE_SRS_CARDS_SQL =
         "CREATE TABLE IF NOT EXISTS srs_cards (" +
             "id TEXT PRIMARY KEY NOT NULL, " +
             "deck_id TEXT NOT NULL, " +
+            "note_id TEXT NOT NULL DEFAULT '', " +
+            "card_ord INTEGER NOT NULL DEFAULT 0, " +
+            "queue_ord INTEGER NOT NULL DEFAULT 0, " +
             "state TEXT NOT NULL, " +
+            "step_index INTEGER NOT NULL DEFAULT 0, " +
+            "stability REAL NOT NULL DEFAULT 0.0, " +
+            "difficulty REAL NOT NULL DEFAULT 5.0, " +
+            "elapsed_days REAL NOT NULL DEFAULT 0.0, " +
+            "scheduled_days REAL NOT NULL DEFAULT 0.0, " +
+            "reps INTEGER NOT NULL DEFAULT 0, " +
+            "lapses INTEGER NOT NULL DEFAULT 0, " +
             "due_at INTEGER NOT NULL, " +
             "last_review_at INTEGER, " +
-            "is_leech INTEGER NOT NULL DEFAULT 0, " +
-            "flag INTEGER NOT NULL DEFAULT 0, " +
+            "introduced_day TEXT, " +
             "buried_until_day TEXT, " +
             "suspended INTEGER NOT NULL DEFAULT 0, " +
-            "card_json TEXT NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS idx_srs_deck_due ON srs_cards (deck_id, due_at)",
+            "is_leech INTEGER NOT NULL DEFAULT 0, " +
+            "flag INTEGER NOT NULL DEFAULT 0, " +
+            "front_text TEXT NOT NULL DEFAULT '', " +
+            "reading_text TEXT NOT NULL DEFAULT '', " +
+            "back_text TEXT NOT NULL DEFAULT '', " +
+            "example_jp TEXT NOT NULL DEFAULT '', " +
+            "example_reading TEXT NOT NULL DEFAULT '', " +
+            "example_en TEXT NOT NULL DEFAULT '', " +
+            "word_audio TEXT NOT NULL DEFAULT '', " +
+            "sentence_audio TEXT NOT NULL DEFAULT '')"
+
+    val SRS_INDEX_STATEMENTS = listOf(
+        "CREATE INDEX IF NOT EXISTS idx_srs_deck_state_due ON srs_cards (deck_id, suspended, state, due_at)",
+        "CREATE INDEX IF NOT EXISTS idx_srs_deck_intro ON srs_cards (deck_id, introduced_day)",
+        "CREATE INDEX IF NOT EXISTS idx_srs_note ON srs_cards (note_id)",
+        "CREATE INDEX IF NOT EXISTS idx_srs_new_ord ON srs_cards (deck_id, state, queue_ord)",
+    )
+
+    val SCHEMA_STATEMENTS = listOf(
+        CREATE_SRS_CARDS_SQL,
+    ) + SRS_INDEX_STATEMENTS + listOf(
         "CREATE TABLE IF NOT EXISTS mastery_records (" +
             "char_id TEXT PRIMARY KEY NOT NULL, " +
             "level INTEGER NOT NULL DEFAULT 0, " +

@@ -2,7 +2,6 @@ package app.kana.learn.ui.glass
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,12 +42,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.model.NavTab
+import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.LocalReduceMotion
@@ -56,8 +59,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Floating bottom AGSL Liquid Glass navigation dock for Home, Path, Review, and Library.
- * Features a velocity-stretched sliding crystal lens pill behind the active destination.
+ * Floating iOS 26 Liquid Glass navigation dock for Home, Path, Review, and Library (4 tabs <= 5).
+ * Features a velocity-stretched sliding crystal lens pill behind the active destination,
+ * >= 48dp touch targets per tab, true OLED charcoal dark chrome, and an opaque semantic
+ * fallback when LocalReduceMotion == true.
  */
 @Composable
 fun LiquidGlassNavPill(
@@ -85,7 +90,7 @@ fun LiquidGlassNavPill(
         } else {
             pillIndex.animateTo(
                 targetValue = target,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 440f),
+                animationSpec = KanaSprings.snappy,
             ) {
                 velocityMagnitude = abs(velocity)
             }
@@ -93,31 +98,41 @@ fun LiquidGlassNavPill(
         }
     }
 
+    val scrollEdgeModifier = if (reduceMotion) {
+        Modifier.background(palette.canvas)
+    } else {
+        Modifier.background(
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.42f to palette.canvas.copy(alpha = 0.84f),
+                0.78f to palette.canvas.copy(alpha = 0.96f),
+                1.0f to palette.canvas,
+            ),
+        )
+    }
+
+    val navHeight = if (density.fontScale >= 1.25f) 78.dp else 66.dp
+    val navCorner = navHeight * 0.5f
+    val pillCorner = (navHeight - 12.dp) * 0.5f
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color.Transparent,
-                    0.34f to palette.canvas.copy(alpha = 0.90f),
-                    0.68f to palette.canvas.copy(alpha = 0.98f),
-                    1.0f to palette.canvas,
-                ),
-            )
+            .then(scrollEdgeModifier)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp)
-            .padding(top = 34.dp, bottom = 10.dp),
+            .padding(top = 18.dp, bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         LiquidGlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp),
-            cornerRadius = 33.dp,
-            bezelWidthDp = 15.dp,
-            refractStrength = 0.78f,
-            dispersion = 0.58f,
-            elevation = 14.dp,
+                .height(navHeight),
+            cornerRadius = navCorner,
+            bezelWidthDp = 14.dp,
+            refractStrength = 0.74f,
+            dispersion = 0.50f,
+            elevation = 12.dp,
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
         ) {
             Box(
@@ -127,60 +142,72 @@ fun LiquidGlassNavPill(
             ) {
                 if (trackWidthPx > 1f) {
                     val slotW = trackWidthPx / tabs.size
-                    val stretch = if (reduceMotion) 1f else 1f + (velocityMagnitude * 0.045f).coerceAtMost(0.28f)
-                    val pillW = (slotW * 0.94f * stretch).coerceAtMost(slotW * 1.18f)
+                    val stretch = if (reduceMotion) 1f else 1f + (velocityMagnitude * 0.045f).coerceAtMost(0.24f)
+                    val pillW = (slotW * 0.94f * stretch).coerceAtMost(slotW * 1.16f)
                     val centerX = (pillIndex.value + 0.5f) * slotW
                     val pillLeftPx = (centerX - pillW * 0.5f).coerceIn(0f, (trackWidthPx - pillW).coerceAtLeast(0f))
                     val pillWidthDp = with(density) { pillW.toDp() }
-                    val pillCornerPx = with(density) { 27.dp.toPx() }
+                    val pillCornerPx = with(density) { pillCorner.toPx() }
                     val pillBezelPx = with(density) { 9.dp.toPx() }
 
-                    Box(
-                        modifier = Modifier
-                            .offset { IntOffset(pillLeftPx.roundToInt(), 0) }
-                            .width(pillWidthDp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(27.dp))
-                            .drawWithCache {
-                                val lensBrush = if (useAgsl && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    createSpecularRimBrush(
-                                        widthPx = size.width,
-                                        heightPx = size.height,
-                                        radiusPx = pillCornerPx,
-                                        bezelWidthPx = pillBezelPx,
-                                        dispersion = 0.65f,
-                                        isDark = palette.isDark,
-                                        tintColor = palette.vermilion,
-                                        pressBoost = (velocityMagnitude * 0.12f).coerceIn(0f, 0.9f),
-                                    )
-                                } else {
-                                    null
-                                }
-                                val bodyFill = if (palette.isDark) {
-                                    Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x161E2942)))
-                                } else {
-                                    Brush.verticalGradient(listOf(Color(0xF8FFFFFF), Color(0xE8F1E7DA)))
-                                }
-                                val borderBrush = Brush.linearGradient(
-                                    listOf(
-                                        if (palette.isDark) palette.vermilion.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.95f),
-                                        palette.vermilion.copy(alpha = if (palette.isDark) 0.34f else 0.24f),
-                                    ),
-                                )
-                                val r = CornerRadius(pillCornerPx)
-                                onDrawBehind {
-                                    drawRoundRect(brush = bodyFill, cornerRadius = r)
-                                    if (lensBrush != null) {
-                                        drawRoundRect(brush = lensBrush, cornerRadius = r)
+                    if (reduceMotion) {
+                        val activeOpaqueFill = if (palette.isDark) palette.elevatedL3 else palette.canvasAlt
+                        Box(
+                            modifier = Modifier
+                                .offset { IntOffset(pillLeftPx.roundToInt(), 0) }
+                                .width(pillWidthDp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(pillCorner))
+                                .background(activeOpaqueFill),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .offset { IntOffset(pillLeftPx.roundToInt(), 0) }
+                                .width(pillWidthDp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(pillCorner))
+                                .drawWithCache {
+                                    val lensBrush = if (useAgsl && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        createSpecularRimBrush(
+                                            widthPx = size.width,
+                                            heightPx = size.height,
+                                            radiusPx = pillCornerPx,
+                                            bezelWidthPx = pillBezelPx,
+                                            dispersion = 0.58f,
+                                            isDark = palette.isDark,
+                                            tintColor = palette.vermilion,
+                                            pressBoost = (velocityMagnitude * 0.12f).coerceIn(0f, 0.9f),
+                                        )
+                                    } else {
+                                        null
                                     }
-                                    drawRoundRect(
-                                        brush = borderBrush,
-                                        cornerRadius = r,
-                                        style = Stroke(width = 1.2.dp.toPx()),
+                                    val bodyFill = if (palette.isDark) {
+                                        Brush.verticalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF2C2C2E)))
+                                    } else {
+                                        Brush.verticalGradient(listOf(Color(0xFAFFFFFF), Color(0xEBEDE8DF)))
+                                    }
+                                    val borderBrush = Brush.linearGradient(
+                                        listOf(
+                                            if (palette.isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.95f),
+                                            palette.vermilion.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
+                                        ),
                                     )
-                                }
-                            },
-                    )
+                                    val r = CornerRadius(pillCornerPx)
+                                    onDrawBehind {
+                                        drawRoundRect(brush = bodyFill, cornerRadius = r)
+                                        if (lensBrush != null) {
+                                            drawRoundRect(brush = lensBrush, cornerRadius = r)
+                                        }
+                                        drawRoundRect(
+                                            brush = borderBrush,
+                                            cornerRadius = r,
+                                            style = Stroke(width = 1.dp.toPx()),
+                                        )
+                                    }
+                                },
+                        )
+                    }
                 }
 
                 Row(
@@ -188,21 +215,23 @@ fun LiquidGlassNavPill(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     tabs.forEach { tab ->
-                        val selected = tab == activeTab
+                        val isSelected = tab == activeTab
                         val icon = when (tab) {
                             NavTab.HOME -> KanaIcons.Home
                             NavTab.PATH -> KanaIcons.Path
                             NavTab.REVIEW -> KanaIcons.Review
                             NavTab.LIBRARY -> KanaIcons.Library
                         }
-                        val tint = if (selected) palette.vermilion else palette.inkSecondary
+                        val tint = if (isSelected) palette.vermilion else palette.inkSecondary
                         val interaction = remember { MutableInteractionSource() }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(26.dp))
+                                .clip(RoundedCornerShape(pillCorner))
+                                .semantics { selected = isSelected }
                                 .clickable(
                                     interactionSource = interaction,
                                     indication = null,
@@ -215,7 +244,10 @@ fun LiquidGlassNavPill(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                Box(contentAlignment = Alignment.TopEnd) {
+                                Box(
+                                    modifier = Modifier.padding(top = 2.dp),
+                                    contentAlignment = Alignment.TopEnd,
+                                ) {
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = tab.label,
@@ -225,7 +257,7 @@ fun LiquidGlassNavPill(
                                     if (tab == NavTab.REVIEW && reviewBadgeCount > 0) {
                                         Box(
                                             modifier = Modifier
-                                                .offset(x = 6.dp, y = (-3).dp)
+                                                .offset(x = 5.dp, y = (-1).dp)
                                                 .size(8.dp)
                                                 .clip(CircleShape)
                                                 .background(palette.vermilion),
@@ -237,7 +269,7 @@ fun LiquidGlassNavPill(
                                     color = tint,
                                     fontFamily = ZenMaruFamily,
                                     fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )

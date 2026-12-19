@@ -1,5 +1,11 @@
 package app.kana.learn.ui.path
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,31 +27,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.ui.components.HankoStamp
 import app.kana.learn.ui.components.SpringKeycap
+import app.kana.learn.ui.components.staggeredSpringReveal
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenKakuFamily
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalReduceMotion
+import app.kana.learn.ui.theme.tabular
 
-// Alternating spatial trail X fractions: left, center, right, center
-private val TRAIL_X_FRACTIONS = floatArrayOf(0.22f, 0.50f, 0.78f, 0.50f)
+// Alternating spatial trail X fractions giving 17.sp titles generous horizontal line width on 360dp phones
+private val TRAIL_X_FRACTIONS = floatArrayOf(0.20f, 0.40f, 0.80f, 0.40f)
 
 private fun trailFractionFor(index: Int): Float =
     TRAIL_X_FRACTIONS[index.mod(TRAIL_X_FRACTIONS.size)]
@@ -61,21 +69,22 @@ internal fun WindingTrailUnitRow(
     val currFrac = trailFractionFor(rowIndex)
     val prevFrac = if (isFirstInChapter) currFrac else trailFractionFor(rowIndex - 1)
     val nextFrac = if (isLastInChapter) currFrac else trailFractionFor(rowIndex + 1)
-    val rowHeight = if (unit.isActive) 138.dp else 100.dp
-    val medallionCenterYDp = 46.dp
-    val medallionBoxDp = 66.dp
+    val rowHeight = if (unit.isActive) 154.dp else 112.dp
+    val medallionCenterYDp = 50.dp
+    val medallionBoxDp = 76.dp
 
-    val spineCompletedColor = palette.matcha.copy(alpha = 0.78f)
-    val spineMutedColor = palette.studyPlateBorder
+    val spineCompletedColor = palette.matcha.copy(alpha = 0.80f)
+    val spineMutedColor = palette.divider
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(rowHeight),
+            .height(rowHeight)
+            .staggeredSpringReveal(index = rowIndex, key = unit.id),
     ) {
         val totalWidthDp = maxWidth
 
-        // C1-continuous seamless Bezier spine meeting at midpoint X with vertical tangents on every row seam
+        // C1-continuous seamless Bezier spine meeting at midpoint X with vertical tangents on every seam
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -89,7 +98,6 @@ internal fun WindingTrailUnitRow(
             val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f)
 
             if (!isFirstInChapter) {
-                // Exact de Casteljau t=0.5 right half of C2-smooth S-curve from (prevX, -centerY) to (currX, centerY)
                 val topPath = Path().apply {
                     moveTo(midPrevX, 0f)
                     cubicTo(
@@ -114,7 +122,6 @@ internal fun WindingTrailUnitRow(
 
             if (!isLastInChapter) {
                 val bottomSpan = h - centerY
-                // Exact de Casteljau t=0.5 left half matching the next row's tangent & curvature at midNextX
                 val bottomPath = Path().apply {
                     moveTo(currX, centerY)
                     cubicTo(
@@ -138,6 +145,9 @@ internal fun WindingTrailUnitRow(
             }
         }
 
+        // Copy placed cleanly on the wider open side of the trail; keep hanko stamp on opposite rim
+        val copyOnRight = currFrac < 0.60f
+
         // Medallion centered strictly on (totalWidthDp * currFrac, medallionCenterYDp)
         val medallionCenterXDp = totalWidthDp * currFrac
         Box(
@@ -146,54 +156,56 @@ internal fun WindingTrailUnitRow(
                 y = medallionCenterYDp - medallionBoxDp / 2,
             ),
         ) {
-            UnitMedallionNode(unit = unit, onClick = onUnitClick)
+            UnitMedallionNode(
+                unit = unit,
+                stampOnStart = copyOnRight,
+                onClick = onUnitClick,
+            )
         }
 
-        // Copy placed cleanly on the wider open side of the trail with 2-line title budget
-        val copyOnRight = currFrac < 0.60f
+        // 17.sp unit title + 13.sp tabular metadata placed on the wider open side with generous clearance
         if (copyOnRight) {
-            val copyStartDp = medallionCenterXDp + 40.dp
-            val copyWidthDp = (totalWidthDp - copyStartDp - 2.dp).coerceAtLeast(108.dp)
+            val copyStartDp = medallionCenterXDp + 48.dp
+            val copyWidthDp = (totalWidthDp - copyStartDp - 2.dp).coerceAtLeast(132.dp)
             Column(
                 modifier = Modifier
-                    .offset(x = copyStartDp, y = 18.dp)
+                    .offset(x = copyStartDp, y = 20.dp)
                     .width(copyWidthDp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 UnitNodeCopy(unit = unit, alignEnd = false)
             }
         } else {
-            val copyWidthDp = (medallionCenterXDp - 42.dp).coerceAtLeast(120.dp)
+            val copyWidthDp = (medallionCenterXDp - 48.dp).coerceAtLeast(132.dp)
             Column(
                 modifier = Modifier
-                    .offset(x = 2.dp, y = 18.dp)
+                    .offset(x = 2.dp, y = 20.dp)
                     .width(copyWidthDp),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 UnitNodeCopy(unit = unit, alignEnd = true)
             }
         }
 
-        // Single active node CTA anchored cleanly below medallion
+        // Active unit primary pill CTA anchored cleanly below medallion
         if (unit.isActive) {
             SpringKeycap(
                 onClick = onUnitClick,
                 containerColor = palette.vermilion,
                 contentColor = Color.White,
-                borderColor = palette.vermilion,
+                borderColor = Color.Transparent,
                 cornerRadius = 999.dp,
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp),
+                    .padding(bottom = 6.dp)
+                    .defaultMinSize(minHeight = 48.dp),
             ) {
                 Text(
                     text = "Start Unit ${unit.number}",
                     color = Color.White,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
+                    style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
                 )
             }
         }
@@ -203,41 +215,83 @@ internal fun WindingTrailUnitRow(
 @Composable
 private fun UnitMedallionNode(
     unit: PathUnitNodeUi,
+    stampOnStart: Boolean,
     onClick: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = LocalReduceMotion.current
+
+    val haloPhase = if (unit.isActive && !reduceMotion) {
+        val transition = rememberInfiniteTransition(label = "activeUnitHalo")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "haloPulse",
+        )
+        value
+    } else {
+        0f
+    }
+
     val ringColor = when {
         unit.isActive -> palette.vermilion
         unit.completed -> palette.matcha
-        else -> palette.studyPlateBorder
+        else -> palette.divider
     }
     val fillColor = when {
         unit.isActive -> palette.vermilion
-        unit.completed -> palette.studyPlateElevated
+        unit.completed -> palette.studyPlate
         unit.isLocked -> palette.canvasAlt
         else -> palette.studyPlate
     }
     val lipColor = when {
-        unit.isActive -> palette.vermilion.copy(alpha = 0.65f)
-        unit.completed -> palette.matcha.copy(alpha = 0.45f)
+        unit.isActive -> palette.vermilion.copy(alpha = 0.55f)
+        unit.completed -> palette.matcha.copy(alpha = 0.38f)
         else -> palette.divider
     }
 
-    Box(modifier = Modifier.size(66.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+        // Subtle breathing halo on the current active unit node (disabled under Reduce Motion)
+        if (unit.isActive) {
+            val haloScale = if (reduceMotion) 1.0f else 1.0f + haloPhase * 0.14f
+            val haloAlpha = if (reduceMotion) 0.18f else 0.28f - haloPhase * 0.16f
+            Box(
+                modifier = Modifier
+                    .size(66.dp)
+                    .graphicsLayer {
+                        scaleX = haloScale
+                        scaleY = haloScale
+                        alpha = haloAlpha
+                    }
+                    .clip(CircleShape)
+                    .background(palette.vermilion),
+            )
+        }
+
+        // Tactile physical base lip
         Box(
             modifier = Modifier
                 .size(60.dp)
-                .offset(y = 4.dp)
+                .offset(y = 3.dp)
                 .clip(CircleShape)
                 .background(lipColor),
         )
+
+        // Primary disc (>= 48dp touch target)
         Box(
             modifier = Modifier
                 .size(60.dp)
-                .shadow(if (unit.isActive) 8.dp else 2.dp, CircleShape)
                 .clip(CircleShape)
                 .background(fillColor)
-                .border(width = if (unit.isActive) 2.5.dp else 1.5.dp, color = ringColor, shape = CircleShape)
+                .border(
+                    width = if (unit.isActive) 2.5.dp else if (unit.completed) 2.dp else 1.dp,
+                    color = ringColor,
+                    shape = CircleShape,
+                )
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -252,22 +306,21 @@ private fun UnitMedallionNode(
                 Text(
                     text = unit.number.toString(),
                     color = if (unit.isActive) Color.White else palette.inkPrimary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = KanaType.title3.copy(fontWeight = FontWeight.Black).tabular(),
                 )
             }
         }
+
+        // Vermilion 済 seal spring-stamp anchored on outer rim opposite the unit title
         if (unit.completed) {
             HankoStamp(
                 text = "済",
-                size = 26.dp,
-                animateIn = false,
-                rotationDeg = -10f,
+                size = 28.dp,
+                animateIn = true,
+                rotationDeg = if (stampOnStart) -10f else 10f,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 4.dp, y = (-3).dp),
+                    .align(if (stampOnStart) Alignment.TopStart else Alignment.TopEnd)
+                    .offset(x = if (stampOnStart) (-2).dp else 2.dp, y = 2.dp),
             )
         }
     }
@@ -282,10 +335,7 @@ private fun UnitNodeCopy(
     Text(
         text = unit.title,
         color = if (unit.isLocked) palette.inkMuted else palette.inkPrimary,
-        fontFamily = ZenMaruFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp,
-        lineHeight = 17.sp,
+        style = KanaType.headline,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
@@ -293,11 +343,9 @@ private fun UnitNodeCopy(
     Text(
         text = "${unit.focusLabel} · ${unit.estimatedMinutes} min",
         color = palette.inkSecondary,
-        fontFamily = ZenKakuFamily,
-        fontSize = 11.5.sp,
+        style = KanaType.footnote.tabular(),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
-        style = TextStyle(fontFeatureSettings = "tnum"),
     )
 }

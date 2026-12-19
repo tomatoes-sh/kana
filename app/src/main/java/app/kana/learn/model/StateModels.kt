@@ -33,6 +33,10 @@ data class SrsCard(
     val exampleEn: String = "",
     val wordAudio: String = "",
     val sentenceAudio: String = "",
+    val noteId: String = "",
+    val cardOrd: Int = 0,
+    val queueOrd: Int = 0,
+    val introducedDay: String? = null,
 )
 
 @Serializable
@@ -120,6 +124,7 @@ data class UserSettings(
     val sessionsToday: Int = 0,
     val sessionsTodayKey: String? = null,
     val totalXp: Int = 0,
+    val darumaEyesByTrack: Map<String, Int> = emptyMap(),
 )
 
 @Serializable

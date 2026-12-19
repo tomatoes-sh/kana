@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,14 +19,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun UnifiedStudioAudioPill(
@@ -36,40 +36,51 @@ internal fun UnifiedStudioAudioPill(
     onToggleSlow: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    LiquidGlassHeaderPill(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+    LiquidGlassHeaderPill(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onPlay)
+                    .clickable(role = Role.Button, onClick = onPlay)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(KanaIcons.Speaker, "Play audio", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
-                Text("Play", color = palette.inkPrimary, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Icon(
+                    imageVector = KanaIcons.Speaker,
+                    contentDescription = "Play audio",
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Play",
+                    color = palette.inkPrimary,
+                    style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+                )
             }
-            Box(modifier = Modifier.width(1.dp).height(18.dp).background(palette.divider))
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                    .width(0.5.dp)
+                    .height(20.dp)
+                    .background(palette.divider),
+            )
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
                     .background(if (slowMode) palette.vermilionSoft else Color.Transparent)
-                    .clickable(onClick = onToggleSlow)
-                    .padding(horizontal = 8.dp),
+                    .clickable(role = Role.Button, onClick = onToggleSlow)
+                    .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "0.75x",
                     color = if (slowMode) palette.vermilion else palette.inkSecondary,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = KanaType.footnote.copy(fontWeight = FontWeight.Bold).tabular(),
                 )
             }
         }
@@ -81,23 +92,28 @@ internal fun PromptHeaderTag(label: String, isReask: Boolean) {
     val palette = KanaThemeTokens.palette
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
             color = palette.inkSecondary,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            style = KanaType.subhead.copy(
+                fontFamily = ZenMaruFamily,
+                fontWeight = FontWeight.Bold,
+            ),
         )
         if (isReask) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(CircleShape)
                     .background(palette.amberSoft)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
             ) {
-                Text("Again", color = palette.amber, fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(
+                    text = "Retry",
+                    color = palette.amber,
+                    style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
+                )
             }
         }
     }
