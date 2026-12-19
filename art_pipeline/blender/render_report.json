@@ -1,0 +1,18 @@
+{
+  "started_at": "2026-12-19 17:51:37",
+  "total": 1,
+  "rendered": [
+    {
+      "file": "ic_launcher_foreground.png",
+      "dist": 8.108,
+      "res": [
+        432,
+        432
+      ],
+      "name": "ic_launcher_foreground",
+      "sec": 6.24
+    }
+  ],
+  "errors": [],
+  "total_sec": 6.24
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Kana" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/washi_bg</item>
+    </style>
+
+    <color name="washi_bg">#10131C</color>
+    <color name="launcher_bg">#F7ECE0</color>
+</resources>

@@ -1,0 +1,28 @@
+# Build artifacts & Gradle
+.gradle/
+build/
+app/build/
+captures/
+*.hprof
+*.apk
+*.aab
+
+# Local SDK & Signing Secrets (NEVER COMMIT)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Python & Art pipeline scratch
+**/__pycache__/
+*.pyc
+art_pipeline/**/raw/
+art_pipeline/proofs/
+art_pipeline/blender/*.png
