@@ -1,0 +1,92 @@
+{
+  "project_info": {
+    "project_number": "489503587159",
+    "project_id": "a1-7f9a97e4",
+    "storage_bucket": "a1-7f9a97e4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489503587159:android:1644167968303050ec9c12",
+        "android_client_info": {
+          "package_name": "app.kana.learn"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "489503587159-8j0n1r09ksnfm125cng6cns36bui0egi.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kana.learn",
+            "certificate_hash": "87915195e47aed30cdecac923b27e4f498626bf8"
+          }
+        },
+        {
+          "client_id": "489503587159-o4b221bgi96sc7e9frpr3n60diu3a0v5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kana.learn",
+            "certificate_hash": "9fb6ace8976e10698296054698b5ec1ec2f11ae5"
+          }
+        },
+        {
+          "client_id": "489503587159-b0asn3brrbs9sejv62l4n0b0ji7g8dqe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDzyaoLI-s73D-8RT7DZ2rp5QndfsqbALw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "489503587159-b0asn3brrbs9sejv62l4n0b0ji7g8dqe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489503587159:android:072ef8a5ccd8dafeec9c12",
+        "android_client_info": {
+          "package_name": "app.kana.learn.debug"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "489503587159-eorqmadfq0ojohk37rbo1lfrag3r6ubu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kana.learn.debug",
+            "certificate_hash": "87915195e47aed30cdecac923b27e4f498626bf8"
+          }
+        },
+        {
+          "client_id": "489503587159-b0asn3brrbs9sejv62l4n0b0ji7g8dqe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDzyaoLI-s73D-8RT7DZ2rp5QndfsqbALw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "489503587159-b0asn3brrbs9sejv62l4n0b0ji7g8dqe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

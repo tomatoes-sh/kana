@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kana.learn.ui.art.MarkerPalette
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
@@ -47,7 +48,7 @@ fun DarumaEyeCanvas(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val clampedEyes = eyesPainted.coerceIn(0, 2)
 
     val latestEyeProgress = remember(clampedEyes, animateLatestEye, reduceMotion) {

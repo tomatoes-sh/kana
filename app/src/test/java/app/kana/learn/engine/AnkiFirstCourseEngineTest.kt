@@ -29,7 +29,7 @@ class AnkiFirstCourseEngineTest {
 
         // 1. Leech drill title/subtitle NEVER reveals answer glyph or romaji
         val leech = KanaSessionBuilder.buildLeechDrillSession("h_nu", repo, emptyList(), rng = Random(1))
-        assertEquals("Twin Mix-up Drill", leech.title)
+        assertEquals("Twin mix-up drill", leech.title)
         assertEquals("Spot subtle stroke differences against lookalikes", leech.subtitle)
         assertFalse("Leech title must not leak glyph", leech.title.contains(nu.glyph))
         assertFalse("Leech subtitle must not leak glyph", leech.subtitle.contains(nu.glyph))

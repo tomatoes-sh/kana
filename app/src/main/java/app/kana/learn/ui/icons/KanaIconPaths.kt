@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.unit.dp
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaSpacing
 
 internal val InkColor = SolidColor(Color.Black)
 
@@ -17,14 +18,14 @@ internal fun kanaIcon(
     block: ImageVector.Builder.() -> Unit,
 ): ImageVector = ImageVector.Builder(
     name = "KanaIcon.$name",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
+    defaultWidth = KanaSpacing.iconStandard,
+    defaultHeight = KanaSpacing.iconStandard,
     viewportWidth = 24f,
     viewportHeight = 24f,
 ).apply(block).build()
 
 internal fun ImageVector.Builder.duotoneFill(
-    alpha: Float = 0.16f,
+    alpha: Float = KanaAlphas.duotoneIcon,
     pathFillType: PathFillType = PathFillType.NonZero,
     block: PathBuilder.() -> Unit,
 ) {

@@ -1,9 +1,6 @@
 package app.kana.learn.ui.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,38 +18,36 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import app.kana.learn.model.DiagnosticSummary
-import app.kana.learn.model.KanaAssets
-import app.kana.learn.ui.art.AnimalMood
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
 import app.kana.learn.ui.components.AdaptiveAccessibilityRow
 import app.kana.learn.ui.components.HankoStamp
 import app.kana.learn.ui.components.InsetGroupedRow
 import app.kana.learn.ui.components.InsetGroupedSection
-import app.kana.learn.ui.components.KanaAssetImage
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelTextButton
 import app.kana.learn.ui.components.WashiBackground
 import app.kana.learn.ui.components.WashiPattern
-import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.components.staggeredSpringReveal
+import app.kana.learn.ui.icons.CandyEmblem
+import app.kana.learn.ui.icons.CandyEmblemKind
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastReaction
+import app.kana.learn.ui.lottie.CastStageView
 import app.kana.learn.ui.motion.RollingNumberText
-import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.tabular
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -67,15 +61,14 @@ fun DiagnosticSummaryView(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     val accuracyPct = if (summary.totalPrompts > 0) {
         ((summary.correctCount * 100.0) / summary.totalPrompts).roundToInt().coerceIn(0, 100)
     } else {
         0
     }
     val medianSec = String.format(Locale.US, "%.1fs", summary.medianMs / 1000.0)
-    val ctaInteraction = remember { MutableInteractionSource() }
-    val ctaPressed by ctaInteraction.collectIsPressedAsState()
+    val tierTileRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.lg)
 
     WashiBackground(modifier = modifier.fillMaxSize(), pattern = WashiPattern.ASANOHA) {
         Column(
@@ -87,25 +80,25 @@ fun DiagnosticSummaryView(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(KanaSpacing.lg),
             ) {
                 AdaptiveAccessibilityRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .staggeredSpringReveal(index = 0, key = "diag_header"),
-                    horizontalSpacing = 12.dp,
-                    verticalSpacing = 10.dp,
+                    horizontalSpacing = KanaSpacing.md,
+                    verticalSpacing = KanaSpacing.smPlus,
                     leadingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                             Text(
-                                text = "Placement complete",
+                                text = "Speed check complete",
                                 color = palette.inkPrimary,
                                 style = KanaType.largeTitle,
                                 modifier = Modifier.semantics { heading() },
                             )
                             Text(
-                                text = "Your starting tiers are saved and your path opens where you need it.",
+                                text = "Starting tiers are saved and weak lookalike pairs are queued first.",
                                 color = palette.inkSecondary,
                                 style = KanaType.subhead,
                             )
@@ -114,15 +107,15 @@ fun DiagnosticSummaryView(
                     trailingContent = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                         ) {
-                            MarkerAnimalRig(
-                                animal = MarkerAnimal.SHIBA,
-                                mood = AnimalMood.PROUD,
-                                size = 56.dp,
-                                contentDescription = "Proud Shiba companion",
+                            CastStageView(
+                                member = CastMember.HACHI,
+                                reaction = CastReaction.CELEBRATE,
+                                modifier = Modifier.size(KanaSpacing.castAvatarCompact),
+                                contentDescription = "Hachi cheering",
                             )
-                            HankoStamp(text = "済", size = 46.dp, animateIn = true)
+                            HankoStamp(text = "済", size = KanaSpacing.minTouchTarget, animateIn = true)
                         }
                     },
                 )
@@ -131,16 +124,16 @@ fun DiagnosticSummaryView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .staggeredSpringReveal(index = 1, key = "diag_metrics"),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
                 ) {
                     StudyPlate(
                         modifier = Modifier.weight(1f),
                         elevated = false,
                         borderColor = Color.Transparent,
-                        cornerRadius = 20.dp,
-                        contentPadding = PaddingValues(16.dp),
+                        cornerRadius = KanaRadii.card,
+                        contentPadding = PaddingValues(KanaSpacing.lg),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
                             Text(text = "Accuracy", color = palette.inkSecondary, style = KanaType.footnote)
                             RollingNumberText(
                                 value = accuracyPct,
@@ -160,10 +153,10 @@ fun DiagnosticSummaryView(
                         modifier = Modifier.weight(1f),
                         elevated = false,
                         borderColor = Color.Transparent,
-                        cornerRadius = 20.dp,
-                        contentPadding = PaddingValues(16.dp),
+                        cornerRadius = KanaRadii.card,
+                        contentPadding = PaddingValues(KanaSpacing.lg),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
                             Text(text = "Median speed", color = palette.inkSecondary, style = KanaType.footnote)
                             Text(text = medianSec, color = palette.ankiNewBlue, style = KanaType.title1.tabular())
                             Text(text = "per glyph", color = palette.inkMuted, style = KanaType.subhead)
@@ -177,10 +170,10 @@ fun DiagnosticSummaryView(
                         .staggeredSpringReveal(index = 2, key = "diag_tiers"),
                     elevated = false,
                     borderColor = Color.Transparent,
-                    cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(16.dp),
+                    cornerRadius = KanaRadii.card,
+                    contentPadding = PaddingValues(KanaSpacing.lg),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
                         Text(
                             text = "Starting mastery tiers",
                             color = palette.inkPrimary,
@@ -191,46 +184,39 @@ fun DiagnosticSummaryView(
                         listOf(0..2, 3..5).forEach { range ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                             ) {
                                 range.forEach { level ->
                                     val count = summary.levelCounts[level] ?: 0
                                     val tileBg = when (level) {
                                         0 -> palette.elevatedL2
-                                        1 -> palette.vermilionSoft
-                                        2 -> palette.amberSoft
+                                        1, 2 -> palette.brandSoft
                                         3 -> palette.indigoSoft
                                         else -> palette.matchaSoft
                                     }
                                     val tierInk = when (level) {
                                         0 -> palette.inkSecondary
-                                        1 -> palette.vermilion
-                                        2 -> palette.amber
+                                        1, 2 -> palette.brandInk
                                         3 -> palette.indigo
                                         else -> palette.matcha
                                     }
+                                    val emblem = if (level >= 4) CandyEmblemKind.CROWN else CandyEmblemKind.GEM
 
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(concentricRadius(20.dp, 12.dp)))
+                                            .clip(RoundedCornerShape(tierTileRadius))
                                             .background(tileBg)
-                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                            .padding(horizontal = KanaSpacing.sm, vertical = KanaSpacing.smPlus),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                                     ) {
-                                        KanaAssetImage(
-                                            drawableName = KanaAssets.MASTERY_TOKENS[level],
-                                            contentDescription = "Tier L$level token",
-                                            contentScale = ContentScale.Fit,
-                                            cornerRadius = 8.dp,
-                                            modifier = Modifier.size(28.dp),
-                                        )
+                                        CandyEmblem(kind = emblem, size = KanaSpacing.iconStandard)
                                         Text(
                                             text = "L$level ${TIER_NAMES[level]}",
                                             color = tierInk,
-                                            style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
-                                            maxLines = 1,
+                                            style = KanaType.caption1.copy(fontWeight = FontWeight.Bold).tabular(),
+                                            maxLines = if (isAx) Int.MAX_VALUE else 1,
                                         )
                                         RollingNumberText(
                                             value = count,
@@ -249,7 +235,7 @@ fun DiagnosticSummaryView(
                     InsetGroupedSection(
                         modifier = Modifier.staggeredSpringReveal(index = 3, key = "diag_mixups"),
                         header = "Mix-ups to watch first",
-                        cornerRadius = 20.dp,
+                        cornerRadius = KanaRadii.card,
                     ) {
                         topConfusions.forEachIndexed { idx, (shown, picked, count) ->
                             InsetGroupedRow(
@@ -258,13 +244,13 @@ fun DiagnosticSummaryView(
                                 trailing = {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(palette.vermilionSoft)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                            .clip(RoundedCornerShape(KanaRadii.pill))
+                                            .background(palette.ankiLearnRedSoft)
+                                            .padding(horizontal = KanaSpacing.smPlus, vertical = KanaSpacing.xs),
                                     ) {
                                         Text(
                                             text = "${count}x",
-                                            color = palette.vermilion,
+                                            color = palette.ankiLearnRed,
                                             style = KanaType.footnote.tabular(),
                                         )
                                     }
@@ -281,33 +267,18 @@ fun DiagnosticSummaryView(
                     .background(palette.canvas)
                     .navigationBarsPadding(),
             ) {
-                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.md),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .iosPressScale(pressed = ctaPressed, reduceMotion = reduceMotion)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.vermilion)
-                            .clickable(
-                                interactionSource = ctaInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onContinueToPath,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Open your study path",
-                            color = Color.White,
-                            style = KanaType.headline,
-                        )
-                    }
+                    TactileBevelTextButton(
+                        text = "Open Path",
+                        tone = KanaButtonTone.BRAND_YUZU,
+                        onClick = onContinueToPath,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

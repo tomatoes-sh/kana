@@ -30,13 +30,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 
 /**
  * Cat 8: Warm Japanese chochin lantern badge displaying the user's honest day streak.
@@ -110,10 +108,7 @@ fun StreakLanternBadge(
         Text(
             text = streakDays.toString(),
             color = textColor,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.5.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
         )
     }
 }
@@ -128,7 +123,7 @@ fun DuePulseGem(
     label: String? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val active = count > 0
 
     val pulseAlpha = if (active && !reduceMotion) {
@@ -165,10 +160,7 @@ fun DuePulseGem(
         Text(
             text = label ?: if (active) "$count due" else "All caught up",
             color = if (active) palette.vermilion else palette.matcha,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
         )
     }
 }
@@ -183,8 +175,8 @@ fun ToriiGateBadge(
     label: String = "",
 ) {
     val palette = KanaThemeTokens.palette
-    val gateColor = if (unlocked) palette.vermilion else palette.inkMuted
-    val bgColor = if (unlocked) palette.vermilionSoft else palette.canvasAlt
+    val gateColor = if (unlocked) palette.matcha else palette.inkMuted
+    val bgColor = if (unlocked) palette.matchaSoft else palette.canvasAlt
 
     Row(
         modifier = modifier
@@ -213,9 +205,7 @@ fun ToriiGateBadge(
             Text(
                 text = label,
                 color = gateColor,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
             )
         }
     }

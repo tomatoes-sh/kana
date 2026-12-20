@@ -380,7 +380,7 @@ class KanaVisualAuditTest {
     fun shot16_libraryKanaMapLight360() {
         val st = sampleState()
         snap("16_library_kana_map_light_360.png", dark = false, afterCompose = {
-            composeRule.onNodeWithText("Kana Map").performClick()
+            composeRule.onNodeWithText("Kana map").performClick()
         }) {
             WashiBackground(modifier = Modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {
                 LibraryScreen(repo.jlptBundle.kanji, repo.jlptBundle.grammar, repo.kanaCatalog.clusters, repo.kanaById, repo.kanaCatalog.hiragana, repo.kanaCatalog.katakana, st.masteryByCharId, st.confusions, false, {}, {}, {}, { _, _ -> })

@@ -5,137 +5,116 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Die-cut warm off-white sticker outer silhouette (ears + head + bandana) -->
-    <path
-        android:fillColor="#FAF6EE"
-        android:strokeColor="#FAF6EE"
-        android:strokeWidth="6.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M31,48 Q28,35 31,26 Q40,28 47,36 Z" />
-    <path
-        android:fillColor="#FAF6EE"
-        android:strokeColor="#FAF6EE"
-        android:strokeWidth="6.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M77,48 Q80,35 77,26 Q68,28 61,36 Z" />
-    <path
-        android:fillColor="#FAF6EE"
-        android:strokeColor="#FAF6EE"
-        android:strokeWidth="6.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
-    <path
-        android:fillColor="#FAF6EE"
-        android:strokeColor="#FAF6EE"
-        android:strokeWidth="6.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M37,69 Q54,74 71,69 L68,76 L54,85 L40,76 Z" />
+    <!--
+      Android Adaptive Icon safe-zone group (scale 0.70 around 54,54 + translateY 1.5):
+      Ear tips map to (33.0, 31.7) and (75.0, 31.7) -> r = 30.63dp strictly inside
+      the 66dp Adaptive safe zone (r <= 33dp) and 72dp Circle/Android-12 Splash mask (r <= 36dp).
+      100% opaque lineless fills matching ic_launcher-playstore.png 1:1.
+    -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.70"
+        android:scaleY="0.70"
+        android:translateY="1.5">
 
-    <!-- Red knotted Japanese bandana at Shiba neck -->
-    <path
-        android:fillColor="#D93B2B"
-        android:strokeColor="#141416"
-        android:strokeWidth="2.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M69,71 L76,69 L75,75 Z" />
-    <path
-        android:fillColor="#D93B2B"
-        android:strokeColor="#141416"
-        android:strokeWidth="2.6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M37,69 Q54,74 71,69 L68,76 L54,85 L40,76 Z" />
-    <!-- Cream polka-dots on red bandana -->
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M48,75 A1.5,1.5 0 1,0 48,78 A1.5,1.5 0 1,0 48,75 Z" />
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M60,75 A1.5,1.5 0 1,0 60,78 A1.5,1.5 0 1,0 60,75 Z" />
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M54,78.5 A1.5,1.5 0 1,0 54,81.5 A1.5,1.5 0 1,0 54,78.5 Z" />
+        <path
+            android:fillColor="#D48500"
+            android:pathData="M28,51 Q22,33 24,22 Q37,24 48,35 Z" />
+        <path
+            android:fillColor="#FFB800"
+            android:pathData="M28,49 Q22,31 24,20 Q37,22 48,33 Z" />
+        <path
+            android:fillColor="#FF9E7D"
+            android:pathData="M31,45 Q28,35 29,27 Q37,29 43,35 Z" />
 
-    <!-- Left & right triangular Shiba ears -->
-    <path
-        android:fillColor="#E89B4C"
-        android:strokeColor="#141416"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M31,48 Q28,35 31,26 Q40,28 47,36 Z" />
-    <path
-        android:fillColor="#F29A9A"
-        android:pathData="M33.5,43 L33,32 L41,37.5 Z" />
+        <path
+            android:fillColor="#D48500"
+            android:pathData="M80,51 Q86,33 84,22 Q71,24 60,35 Z" />
+        <path
+            android:fillColor="#FFB800"
+            android:pathData="M80,49 Q86,31 84,20 Q71,22 60,33 Z" />
+        <path
+            android:fillColor="#FF9E7D"
+            android:pathData="M77,45 Q80,35 79,27 Q71,29 65,35 Z" />
 
-    <path
-        android:fillColor="#E89B4C"
-        android:strokeColor="#141416"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M77,48 Q80,35 77,26 Q68,28 61,36 Z" />
-    <path
-        android:fillColor="#F29A9A"
-        android:pathData="M74.5,43 L75,32 L67,37.5 Z" />
+        <!-- Plump Sunny Yuzu head dome + crisp 2.5D chin bevel + sunlit crown shine -->
+        <path
+            android:fillColor="#D48500"
+            android:pathData="M54,30.5 A34,29 0 1,0 54,88.5 A34,29 0 1,0 54,30.5 Z" />
+        <path
+            android:fillColor="#FFB800"
+            android:pathData="M54,28 A34,28.5 0 1,0 54,85 A34,28.5 0 1,0 54,28 Z" />
+        <path
+            android:fillColor="#FFD24D"
+            android:pathData="M54,31 A17,5.25 0 1,0 54,41.5 A17,5.25 0 1,0 54,31 Z" />
 
-    <!-- Plump Shiba ochre head -->
-    <path
-        android:fillColor="#E89B4C"
-        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
+        <!-- Classic cream urajiro cheeks + muzzle -->
+        <path
+            android:fillColor="#FFF6DC"
+            android:pathData="M41.5,56.5 A15,11 0 1,0 41.5,78.5 A15,11 0 1,0 41.5,56.5 Z" />
+        <path
+            android:fillColor="#FFF6DC"
+            android:pathData="M66.5,56.5 A15,11 0 1,0 66.5,78.5 A15,11 0 1,0 66.5,56.5 Z" />
+        <path
+            android:fillColor="#FFF6DC"
+            android:pathData="M54,57 A18,11.5 0 1,0 54,80 A18,11.5 0 1,0 54,57 Z" />
 
-    <!-- Classic cream Shiba urajiro lower face & cheeks -->
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M30,56 C36,52 46,53 50,50 Q54,48 58,50 C62,53 72,52 78,56 C76,66 66,72 54,72 C42,72 32,66 30,56 Z" />
+        <!-- Opaque pastel coral cheek blush -->
+        <path
+            android:fillColor="#FFB09E"
+            android:pathData="M33.2,61.3 A4.7,2.9 0 1,0 33.2,67.1 A4.7,2.9 0 1,0 33.2,61.3 Z" />
+        <path
+            android:fillColor="#FFB09E"
+            android:pathData="M74.8,61.3 A4.7,2.9 0 1,0 74.8,67.1 A4.7,2.9 0 1,0 74.8,61.3 Z" />
 
-    <!-- Thick black marker outline around head -->
-    <path
-        android:strokeColor="#141416"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M54,34 C68,34 76,41 79,52 Q83,56 78,61 C74,69 65,73 54,73 C43,73 34,69 30,61 Q25,56 29,52 C32,41 40,34 54,34 Z" />
+        <!-- Iconic cream Shiba maro brow dots -->
+        <path
+            android:fillColor="#FFF6DC"
+            android:pathData="M42,40 A4.4,2.5 0 1,0 42,45 A4.4,2.5 0 1,0 42,40 Z" />
+        <path
+            android:fillColor="#FFF6DC"
+            android:pathData="M66,40 A4.4,2.5 0 1,0 66,45 A4.4,2.5 0 1,0 66,40 Z" />
 
-    <!-- Iconic cream Shiba maro eyebrow dots -->
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M41,42 A3.2,2.0 0 1,0 47.4,42 A3.2,2.0 0 1,0 41,42 Z" />
-    <path
-        android:fillColor="#FAF3E3"
-        android:pathData="M60.6,42 A3.2,2.0 0 1,0 67,42 A3.2,2.0 0 1,0 60.6,42 Z" />
+        <!-- Oversized gleaming Duolingo eyes + primary & secondary catchlights -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M40.5,46.1 A7.2,7.9 0 1,0 40.5,61.9 A7.2,7.9 0 1,0 40.5,46.1 Z" />
+        <path
+            android:fillColor="#1E1714"
+            android:pathData="M40.5,49.0 A4.9,5.4 0 1,0 40.5,59.8 A4.9,5.4 0 1,0 40.5,49.0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M38.2,49.5 A1.9,1.9 0 1,0 38.2,53.3 A1.9,1.9 0 1,0 38.2,49.5 Z" />
+        <path
+            android:fillColor="#FFF4E0"
+            android:pathData="M42.9,55.9 A0.9,0.9 0 1,0 42.9,57.7 A0.9,0.9 0 1,0 42.9,55.9 Z" />
 
-    <!-- Rosy riso cheeks -->
-    <path
-        android:fillColor="#F29A9A"
-        android:pathData="M34.5,58.5 A3.6,2.2 0 1,0 41.7,58.5 A3.6,2.2 0 1,0 34.5,58.5 Z" />
-    <path
-        android:fillColor="#F29A9A"
-        android:pathData="M66.3,58.5 A3.6,2.2 0 1,0 73.5,58.5 A3.6,2.2 0 1,0 66.3,58.5 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M67.5,46.1 A7.2,7.9 0 1,0 67.5,61.9 A7.2,7.9 0 1,0 67.5,46.1 Z" />
+        <path
+            android:fillColor="#1E1714"
+            android:pathData="M67.5,49.0 A4.9,5.4 0 1,0 67.5,59.8 A4.9,5.4 0 1,0 67.5,49.0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M65.2,49.5 A1.9,1.9 0 1,0 65.2,53.3 A1.9,1.9 0 1,0 65.2,49.5 Z" />
+        <path
+            android:fillColor="#FFF4E0"
+            android:pathData="M69.9,55.9 A0.9,0.9 0 1,0 69.9,57.7 A0.9,0.9 0 1,0 69.9,55.9 Z" />
 
-    <!-- Expressive solid ink eyes -->
-    <path
-        android:fillColor="#141416"
-        android:pathData="M41.2,51.2 A2.6,2.6 0 1,0 46.4,51.2 A2.6,2.6 0 1,0 41.2,51.2 Z" />
-    <path
-        android:fillColor="#141416"
-        android:pathData="M61.6,51.2 A2.6,2.6 0 1,0 66.8,51.2 A2.6,2.6 0 1,0 61.6,51.2 Z" />
-
-    <!-- Cute rounded Shiba triangle nose -->
-    <path
-        android:fillColor="#141416"
-        android:pathData="M50.8,55.8 Q54,54.8 57.2,55.8 Q56.3,59.2 54,59.8 Q51.7,59.2 50.8,55.8 Z" />
-
-    <!-- Happy marker w-smile -->
-    <path
-        android:strokeColor="#141416"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M48.2,62.4 Q51.2,65.2 54,61.6 Q56.8,65.2 59.8,62.4" />
+        <!-- Snout nose + warm top sheen + joyful D-shaped smile + tucked pink tongue -->
+        <path
+            android:fillColor="#261915"
+            android:pathData="M54,58.5 A4.2,2.9 0 1,0 54,64.3 A4.2,2.9 0 1,0 54,58.5 Z" />
+        <path
+            android:fillColor="#6E5A52"
+            android:pathData="M52.7,59.35 A1.35,0.75 0 1,0 52.7,60.85 A1.35,0.75 0 1,0 52.7,59.35 Z" />
+        <path
+            android:fillColor="#3D1C17"
+            android:pathData="M45.2,66.5 H62.8 Q58.5,75.2 54.0,75.2 Q49.5,75.2 45.2,66.5 Z" />
+        <path
+            android:fillColor="#FF7A7A"
+            android:pathData="M54,69.3 A5.0,2.5 0 1,0 54,74.3 A5.0,2.5 0 1,0 54,69.3 Z" />
+    </group>
 </vector>

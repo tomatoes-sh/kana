@@ -4,7 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -16,39 +25,67 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import app.kana.learn.model.GateProgressStatus
-import app.kana.learn.model.KanaAssets
-import app.kana.learn.ui.art.AnimalMood
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
 import app.kana.learn.ui.components.AdaptiveAccessibilityRow
-import app.kana.learn.ui.components.KanaAssetImage
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelTextButton
 import app.kana.learn.ui.components.ToriiGateBadge
 import app.kana.learn.ui.components.staggeredSpringReveal
+import app.kana.learn.ui.icons.CandyEmblem
+import app.kana.learn.ui.icons.CandyEmblemKind
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastReaction
+import app.kana.learn.ui.lottie.CastStageView
+import app.kana.learn.ui.lottie.KanaLottieAssets
+import app.kana.learn.ui.lottie.KanaLottieView
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.RollingNumberText
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.tabular
 
-private val CHAPTER_ANIMAL_ROTATION = listOf(
-    MarkerAnimal.SHIBA,
-    MarkerAnimal.KURAMA,
-    MarkerAnimal.TANUKI,
-    MarkerAnimal.MANEKI,
-    MarkerAnimal.TSURU,
-)
+internal fun chapterCastMemberFor(chapterIndex: Int, companionId: String? = null): CastMember {
+    if (!companionId.isNullOrBlank()) return CastMember.fromId(companionId)
+    val cast = CastMember.entries
+    return cast[(chapterIndex.coerceAtLeast(1) - 1) % cast.size]
+}
 
-internal fun chapterAnimalFor(chapterIndex: Int): MarkerAnimal =
-    CHAPTER_ANIMAL_ROTATION[(chapterIndex.coerceAtLeast(1) - 1) % CHAPTER_ANIMAL_ROTATION.size]
+@Composable
+internal fun ChapterCandyBadge(chapterIndex: Int, cornerRadius: Dp) {
+    val palette = KanaThemeTokens.palette
+    val emblems = listOf(
+        CandyEmblemKind.LOOKALIKE_MIRROR,
+        CandyEmblemKind.KANJI_BLOCK,
+        CandyEmblemKind.GRAMMAR_BRIDGE,
+        CandyEmblemKind.SPEED_BELL,
+        CandyEmblemKind.DECK_BOX,
+        CandyEmblemKind.TORII_GATE,
+        CandyEmblemKind.CROWN,
+        CandyEmblemKind.GEM,
+    )
+    val kind = emblems[(chapterIndex.coerceAtLeast(1) - 1) % emblems.size]
+    Box(
+        modifier = Modifier
+            .size(KanaSpacing.stickerThumb)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(palette.brandSoft),
+        contentAlignment = Alignment.Center,
+    ) {
+        CandyEmblem(kind = kind, size = KanaSpacing.emblemInlineSize, contentDescription = "Chapter $chapterIndex emblem")
+    }
+}
 
 @Composable
 internal fun ChapterTrailheadBanner(
@@ -57,47 +94,43 @@ internal fun ChapterTrailheadBanner(
     onOpenGuide: () -> Unit = {},
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
-    val stampKey = KanaAssets.stickerForChapter(chapter.chapterIndex)
-    val animal = chapterAnimalFor(chapter.chapterIndex)
-    val animalMood = if (chapter.units.isNotEmpty() && chapter.units.all { it.completed }) AnimalMood.PROUD else AnimalMood.IDLE
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
+    val member = chapterCastMemberFor(chapter.chapterIndex, chapter.companionId)
+    val completedCount = chapter.units.count { it.completed }
+    val allDone = chapter.units.isNotEmpty() && completedCount == chapter.units.size
     val guideInteraction = remember { MutableInteractionSource() }
     val guidePressed by guideInteraction.collectIsPressedAsState()
+    val innerRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
 
     StudyPlate(
         modifier = Modifier.fillMaxWidth().staggeredSpringReveal(index = revealIndex, key = "ch_banner_${chapter.id}"),
         elevated = false,
         borderColor = Color.Transparent,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        cornerRadius = KanaRadii.card,
+        contentPadding = PaddingValues(KanaSpacing.md),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
             ) {
-                KanaAssetImage(
-                    drawableName = stampKey,
-                    contentDescription = "Chapter ${chapter.chapterIndex} stamp",
-                    contentScale = ContentScale.Fit,
-                    cornerRadius = 12.dp,
-                    modifier = Modifier.size(54.dp),
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ChapterCandyBadge(chapterIndex = chapter.chapterIndex, cornerRadius = innerRadius)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
                     val cleanTitle = remember(chapter.title) {
                         chapter.title.replace(Regex("^Chapter\\s+\\d+:\\s*", RegexOption.IGNORE_CASE), "")
                     }
                     Text(
-                        text = "Chapter ${chapter.chapterIndex}",
-                        color = palette.vermilion,
+                        text = "Chapter ${chapter.chapterIndex} · $completedCount/${chapter.units.size}",
+                        color = palette.brandInk,
                         style = KanaType.caption1.copy(fontWeight = FontWeight.Bold).tabular(),
                     )
                     Text(
                         text = cleanTitle,
                         color = palette.inkPrimary,
-                        style = KanaType.title3,
-                        maxLines = 2,
+                        style = KanaType.title2,
+                        maxLines = if (isAx) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
@@ -105,46 +138,53 @@ internal fun ChapterTrailheadBanner(
                         text = chapter.subtitle,
                         color = palette.inkSecondary,
                         style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
-                        maxLines = 3,
+                        maxLines = if (isAx) Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                MarkerAnimalRig(
-                    animal = animal,
-                    mood = animalMood,
-                    size = 58.dp,
-                    contentDescription = "${animal.name.lowercase().replaceFirstChar { it.uppercase() }} mascot",
+                CastStageView(
+                    member = member,
+                    reaction = if (allDone) CastReaction.CELEBRATE else CastReaction.IDLE,
+                    modifier = Modifier.size(KanaSpacing.castAvatarCompact),
+                    contentDescription = "${member.displayName} chapter guide",
                 )
             }
 
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+            HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
 
-            Row(
+            AdaptiveAccessibilityRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = chapter.trailheadTip,
-                    color = palette.inkSecondary,
-                    style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
-                        .iosPressScale(pressed = guidePressed, reduceMotion = reduceMotion)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.elevatedL2)
-                        .clickable(interactionSource = guideInteraction, indication = null, role = Role.Button, onClick = onOpenGuide)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Guide", color = palette.inkPrimary, style = KanaType.footnote.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                }
-            }
+                horizontalSpacing = KanaSpacing.smPlus,
+                verticalSpacing = KanaSpacing.sm,
+                leadingContent = {
+                    Text(
+                        text = chapter.trailheadTip,
+                        color = palette.inkSecondary,
+                        style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
+                        maxLines = if (isAx) Int.MAX_VALUE else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = KanaSpacing.quickChipMinWidth, minHeight = KanaSpacing.minTouchTarget)
+                            .iosPressScale(pressed = guidePressed, reduceMotion = reduceMotion)
+                            .clip(RoundedCornerShape(KanaRadii.pill))
+                            .background(palette.elevatedL2)
+                            .clickable(interactionSource = guideInteraction, indication = null, role = Role.Button, onClick = onOpenGuide)
+                            .padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.smPlus),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Read guide",
+                            color = palette.inkPrimary,
+                            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+                            maxLines = if (isAx) Int.MAX_VALUE else 1,
+                        )
+                    }
+                },
+            )
         }
     }
 }
@@ -158,52 +198,58 @@ internal fun ToriiProgressionGateCard(
     onStartSkipCheck: () -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
     val unlocked = when (gateKind) {
         PathGateKind.KATAKANA -> gateStatus.katakanaUnlocked
         PathGateKind.CROSS_SCRIPT -> gateStatus.crossScriptUnlocked
     }
-    val title = if (gateKind == PathGateKind.KATAKANA) "Katakana Torii Gate" else "Cross-Script Torii Gate"
+    val title = if (gateKind == PathGateKind.KATAKANA) "Katakana Torii gate" else "Cross-script Torii gate"
     val requirement = if (gateKind == PathGateKind.KATAKANA) {
-        "Pass 95% or higher under 3.0s across shuffled Hiragana A+B to open Katakana."
+        "Score 95% or higher under 3.0s across all 71 shuffled Hiragana to open Katakana."
     } else {
         "Clear Katakana A+B at L4+ and pass the Katakana gate to mix both scripts."
     }
-    val gateInteraction = remember { MutableInteractionSource() }
-    val gatePressed by gateInteraction.collectIsPressedAsState()
-    val skipInteraction = remember { MutableInteractionSource() }
-    val skipPressed by skipInteraction.collectIsPressedAsState()
+    val innerRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
 
     StudyPlate(
         modifier = Modifier.fillMaxWidth().staggeredSpringReveal(index = revealIndex, key = "torii_gate_${gateKind.name}"),
         elevated = false,
         borderColor = Color.Transparent,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp),
+        cornerRadius = KanaRadii.card,
+        contentPadding = PaddingValues(KanaSpacing.md),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
             AdaptiveAccessibilityRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalSpacing = 12.dp,
-                verticalSpacing = 8.dp,
+                horizontalSpacing = KanaSpacing.md,
+                verticalSpacing = KanaSpacing.sm,
                 leadingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        KanaAssetImage(
-                            drawableName = "badge3d_hiragana_gate",
-                            contentDescription = title,
-                            contentScale = ContentScale.Fit,
-                            cornerRadius = 10.dp,
-                            fallbackLabel = "Gate",
-                            modifier = Modifier.size(46.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
+                    ) {
+                        KanaLottieView(
+                            assetName = KanaLottieAssets.REWARD_TREASURE_CHEST,
+                            marker = if (unlocked) KanaLottieAssets.MARKER_CELEBRATE else KanaLottieAssets.MARKER_IDLE,
+                            reduceMotionProgress = if (unlocked) KanaLottieAssets.REWARD_CHEST_OPEN_PROGRESS else 0f,
+                            accessibilityLabel = title,
+                            modifier = Modifier.size(KanaSpacing.castAvatarCompact),
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(title, color = palette.inkPrimary, style = KanaType.title3, modifier = Modifier.semantics { heading() })
+                        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
+                            Text(title, color = palette.inkPrimary, style = KanaType.title2, modifier = Modifier.semantics { heading() })
                             if (gateKind == PathGateKind.KATAKANA) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val c = if (unlocked) palette.matcha else palette.vermilion
-                                    RollingNumberText(gateStatus.hiraganaReadyCount, color = c, style = KanaType.footnote.copy(fontWeight = FontWeight.Bold))
-                                    Text(" of ${gateStatus.hiraganaTotalRequired} Hiragana at L4+", color = c, style = KanaType.footnote.copy(fontWeight = FontWeight.Bold).tabular())
+                                val c = if (unlocked) palette.matcha else palette.brandInk
+                                val rem = (gateStatus.hiraganaTotalRequired - gateStatus.hiraganaReadyCount).coerceAtLeast(0)
+                                val suffix = if (unlocked || rem == 0) {
+                                    " of ${gateStatus.hiraganaTotalRequired} at L4+"
+                                } else {
+                                    " of ${gateStatus.hiraganaTotalRequired} at L4+ · $rem left"
                                 }
+                                RollingNumberText(
+                                    value = gateStatus.hiraganaReadyCount,
+                                    suffix = suffix,
+                                    color = c,
+                                    style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
+                                )
                             }
                         }
                     }
@@ -212,46 +258,49 @@ internal fun ToriiProgressionGateCard(
             )
 
             if (gateKind == PathGateKind.KATAKANA && !unlocked) {
-                val frac = (gateStatus.hiraganaReadyCount.toFloat() / gateStatus.hiraganaTotalRequired.coerceAtLeast(1)).coerceIn(0.05f, 1f)
-                Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)).background(palette.wakeUnlit)) {
-                    Box(modifier = Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(999.dp)).background(palette.vermilion))
+                val frac = (gateStatus.hiraganaReadyCount.toFloat() / gateStatus.hiraganaTotalRequired.coerceAtLeast(1))
+                    .coerceIn(KanaAlphas.gateMinProgress, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(KanaSpacing.pathGateBarHeight)
+                        .clip(RoundedCornerShape(KanaRadii.pill))
+                        .background(palette.wakeUnlit),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac)
+                            .height(KanaSpacing.pathGateBarHeight)
+                            .clip(RoundedCornerShape(KanaRadii.pill))
+                            .background(palette.brandFill),
+                    )
                 }
             }
 
             Text(requirement, color = palette.inkSecondary, style = KanaType.subhead.tabular())
 
             if (!unlocked) {
-                val rem = (gateStatus.hiraganaTotalRequired - gateStatus.hiraganaReadyCount).coerceAtLeast(0)
                 val primaryText = when {
-                    gateKind == PathGateKind.KATAKANA && gateStatus.canAttemptGateNow -> "Start Katakana Gate"
-                    gateKind == PathGateKind.KATAKANA -> "$rem Hiragana left to unlock"
-                    else -> "Finish Katakana gate first"
+                    gateKind == PathGateKind.KATAKANA && gateStatus.canAttemptGateNow -> "Start Katakana gate"
+                    gateKind == PathGateKind.KATAKANA -> "View gate rules"
+                    else -> "Clear Katakana first"
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .iosPressScale(pressed = gatePressed, reduceMotion = reduceMotion)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (gateStatus.canAttemptGateNow) palette.vermilion else palette.elevatedL2)
-                            .clickable(interactionSource = gateInteraction, indication = null, role = Role.Button, onClick = onStartGate),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(primaryText, color = if (gateStatus.canAttemptGateNow) Color.White else palette.inkPrimary, style = KanaType.headline.tabular(), maxLines = 1)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .iosPressScale(pressed = skipPressed, reduceMotion = reduceMotion)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.elevatedL2)
-                            .clickable(interactionSource = skipInteraction, indication = null, role = Role.Button, onClick = onStartSkipCheck),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("2-min skip check", color = palette.indigo, style = KanaType.subhead.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.sm)) {
+                    TactileBevelTextButton(
+                        text = primaryText,
+                        onClick = onStartGate,
+                        tone = if (gateStatus.canAttemptGateNow) KanaButtonTone.BRAND_YUZU else KanaButtonTone.SURFACE_ELEVATED,
+                        cornerRadius = innerRadius,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TactileBevelTextButton(
+                        text = "Run skip check",
+                        onClick = onStartSkipCheck,
+                        tone = KanaButtonTone.SURFACE_NEUTRAL,
+                        cornerRadius = innerRadius,
+                        lipDepth = KanaSpacing.bevelLipKeycap,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

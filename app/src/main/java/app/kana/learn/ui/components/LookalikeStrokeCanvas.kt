@@ -39,6 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaMotion
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
@@ -413,15 +419,16 @@ private fun blueprintForGlyph(glyph: String): LookalikeBlueprint? = when (glyph.
 fun LookalikeStrokeCanvas(
     leftGlyph: String,
     rightGlyph: String,
-    accentLeft: Color = KanaThemeTokens.palette.vermilion,
+    accentLeft: Color = KanaThemeTokens.palette.brandFill,
     accentRight: Color = KanaThemeTokens.palette.ankiNewBlue,
     highlightCue: String = "",
     playAnimation: Boolean = true,
     modifier: Modifier = Modifier,
-    height: Dp = 152.dp,
+    height: Dp = KanaSpacing.lookalikeCanvasDefaultHeight,
+    cornerRadius: Dp = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md),
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val animate = playAnimation && !reduceMotion
 
     val cycleProgress = if (animate) {
@@ -430,7 +437,7 @@ fun LookalikeStrokeCanvas(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2800, easing = LinearEasing),
+                animation = tween(durationMillis = KanaMotion.LOOKALIKE_CYCLE_MS, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "strokeProgress",
@@ -446,7 +453,7 @@ fun LookalikeStrokeCanvas(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1300, easing = LinearEasing),
+                animation = tween(durationMillis = KanaMotion.LOOKALIKE_PULSE_MS, easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "highlightPulse",
@@ -468,11 +475,11 @@ fun LookalikeStrokeCanvas(
         modifier = modifier
             .fillMaxWidth()
             .semantics { contentDescription = semanticSummary },
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
         ) {
             LookalikeGlyphTile(
                 glyph = leftGlyph,
@@ -482,6 +489,7 @@ fun LookalikeStrokeCanvas(
                 animate = animate,
                 isRightSide = false,
                 height = height,
+                cornerRadius = cornerRadius,
                 modifier = Modifier.weight(1f),
             )
             LookalikeGlyphTile(
@@ -492,6 +500,7 @@ fun LookalikeStrokeCanvas(
                 animate = animate,
                 isRightSide = true,
                 height = height,
+                cornerRadius = cornerRadius,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -515,29 +524,31 @@ private fun LookalikeGlyphTile(
     animate: Boolean,
     isRightSide: Boolean,
     height: Dp,
+    cornerRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
     val handwriting = LocalHandwritingFont.current
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     val blueprint = remember(glyph) { blueprintForGlyph(glyph) }
     val pathMeasure = remember { PathMeasure() }
     val reusablePath = remember { Path() }
     val segmentPath = remember { Path() }
-    val tileShape = RoundedCornerShape(16.dp)
+    val tileShape = RoundedCornerShape(cornerRadius)
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f) }
 
     Column(
         modifier = modifier
             .clip(tileShape)
             .background(palette.canvasAlt)
-            .padding(10.dp),
+            .padding(KanaSpacing.smPlus),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height - 34.dp),
+                .height(height - KanaSpacing.lookalikeGlyphHeaderInset),
             contentAlignment = Alignment.Center,
         ) {
             if (blueprint != null) {
@@ -727,20 +738,18 @@ private fun LookalikeGlyphTile(
         // Crisp glyph + anatomical cue footer chip
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
         ) {
             Text(
                 text = glyph,
                 color = accent,
-                fontFamily = ZenMaruFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold),
             )
             Text(
                 text = blueprint?.badgeTag ?: if (isRightSide) "Compare" else "Target",
                 color = palette.inkSecondary,
                 style = KanaType.caption1,
-                maxLines = 1,
+                maxLines = if (isAx) Int.MAX_VALUE else 1,
             )
         }
     }

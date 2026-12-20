@@ -121,8 +121,8 @@ data class CustomDeck(
 @Serializable
 data class UserSettings(
     val activeTrack: String = StudyTrack.KANA.code,
-    val activeCompanion: String = CompanionId.KOALA.id,
-    val avatarId: String = "avatar_koko",
+    val activeCompanion: String = CompanionId.HACHI.id,
+    val avatarId: String = "avatar_hachi",
     val themeMode: String = ThemeMode.SYSTEM.id,
     val dailyGoalSessions: Int = 1,
     val newKanaPerDay: Int = 5,
@@ -142,11 +142,13 @@ data class UserSettings(
     val sessionsTodayKey: String? = null,
     val totalXp: Int = 0,
     val darumaEyesByTrack: Map<String, Int> = emptyMap(),
+    val authPromptSeen: Boolean = false,
+    val settingsUpdatedAt: Long = 0L,
 )
 
 @Serializable
 data class UserBackupSnapshot(
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: Long,
     val settings: UserSettings,
     val srsCards: List<SrsCard>,
@@ -155,4 +157,9 @@ data class UserBackupSnapshot(
     val completedUnitIds: List<String>,
     val unlockedBadges: List<String>,
     val unlockedStickers: List<String>,
+    val unitCompletedAt: Map<String, Long> = emptyMap(),
+    val badgeUnlockedAt: Map<String, Long> = emptyMap(),
+    val stickerUnlockedAt: Map<String, Long> = emptyMap(),
+    val customDecks: List<CustomDeck> = emptyList(),
+    val reviewLogs: List<ReviewLogEntry> = emptyList(),
 )

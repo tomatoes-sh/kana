@@ -8,9 +8,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -23,32 +24,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.audio.BenchoFoleySynthesizer
 import app.kana.learn.audio.FoleySound
 import app.kana.learn.audio.HapticComposer
 import app.kana.learn.audio.HapticCue
 import app.kana.learn.model.AnswerPhase
+import app.kana.learn.ui.components.TactileBevelTextButton
+import app.kana.learn.ui.components.TactileOptionKeycap
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.tabular
+import app.kana.learn.ui.theme.tactileColors
 
 private val VOWEL_KEYS = listOf("a", "i", "u", "e", "o")
 private val CONSONANT_KEYS = listOf("k", "s", "t", "n", "h", "m", "y", "r", "w")
 private val VOICED_KEYS = listOf("g", "z", "d", "b", "p", "f", "j", "c")
 
 /**
- * Built-in thumb-zone tactile Romaji keypad for ExerciseKind.GLYPH_TO_ROMAJI_TYPED
- * and untyped WORD_READING prompts so the OS keyboard never slams up and down for 2-letter kana.
+ * Built-in thumb-zone tactile Romaji keypad built on R3.1 bevel keycaps so the OS keyboard
+ * never interrupts 2-letter kana recall prompts.
  */
 @Composable
 internal fun ThumbRomajiPad(
@@ -65,6 +71,7 @@ internal fun ThumbRomajiPad(
     val context = LocalContext.current
     val haptics = remember(context) { HapticComposer.getInstance(context) }
     val foley = remember { BenchoFoleySynthesizer.getInstance() }
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     val isAsking = phase == AnswerPhase.ASKING
     val isCorrect = phase == AnswerPhase.REVEALED_CORRECT
 
@@ -84,24 +91,23 @@ internal fun ThumbRomajiPad(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
     ) {
-        // High-contrast typed Romaji pill directly above keypad
-        val pillShape = RoundedCornerShape(16.dp)
+        val pillShape = RoundedCornerShape(KanaRadii.keycap)
         val pillBg = if (isCorrect) palette.ankiReviewGreenSoft else palette.studyPlate
         val pillBorder = when {
             isCorrect -> palette.ankiReviewGreen
-            typedInput.isNotEmpty() -> palette.vermilion.copy(alpha = 0.55f)
+            typedInput.isNotEmpty() -> palette.brandInk
             else -> palette.studyPlateBorder
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .defaultMinSize(minHeight = KanaSpacing.buttonTallHeight)
                 .clip(pillShape)
                 .background(pillBg)
-                .border(1.dp, pillBorder, pillShape)
-                .padding(horizontal = 14.dp),
+                .border(KanaSpacing.strokeStandard, pillBorder, pillShape)
+                .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.sm),
             contentAlignment = Alignment.Center,
         ) {
             if (isCorrect) {
@@ -111,7 +117,7 @@ internal fun ThumbRomajiPad(
                     tint = palette.ankiReviewGreen,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .size(20.dp),
+                        .size(KanaSpacing.inlineIconSize),
                 )
             }
             Text(
@@ -127,11 +133,10 @@ internal fun ThumbRomajiPad(
                     KanaType.title2.copy(
                         fontFamily = ZenMaruFamily,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp,
                     ).tabular()
                 },
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = if (isAx) Int.MAX_VALUE else 1,
             )
             if (typedInput.isNotEmpty() && isAsking) {
                 val clearInteraction = remember { MutableInteractionSource() }
@@ -139,7 +144,7 @@ internal fun ThumbRomajiPad(
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .size(40.dp)
+                        .size(KanaSpacing.minTouchTarget)
                         .iosPressScale(pressed = clearPressed)
                         .clip(CircleShape)
                         .clickable(
@@ -156,16 +161,15 @@ internal fun ThumbRomajiPad(
                         imageVector = KanaIcons.Close,
                         contentDescription = "Clear romaji",
                         tint = palette.inkSecondary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(KanaSpacing.iconSm),
                     )
                 }
             }
         }
 
-        // Row 1: Vowels (a i u e o)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
         ) {
             VOWEL_KEYS.forEach { key ->
                 RomajiKeycap(
@@ -178,10 +182,9 @@ internal fun ThumbRomajiPad(
             }
         }
 
-        // Row 2: Unvoiced consonants (k s t n h m y r w)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
         ) {
             CONSONANT_KEYS.forEach { key ->
                 RomajiKeycap(
@@ -194,10 +197,9 @@ internal fun ThumbRomajiPad(
             }
         }
 
-        // Row 3: Voiced consonants (g z d b p f j c) + Backspace
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
         ) {
             VOICED_KEYS.forEach { key ->
                 RomajiKeycap(
@@ -208,69 +210,35 @@ internal fun ThumbRomajiPad(
                     modifier = Modifier.weight(1f),
                 )
             }
-            val delInteraction = remember { MutableInteractionSource() }
-            val delPressed by delInteraction.collectIsPressedAsState()
             val canDel = isAsking && typedInput.isNotEmpty()
-            val delShape = RoundedCornerShape(12.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1.35f)
-                    .height(48.dp)
-                    .iosPressScale(pressed = delPressed && canDel)
-                    .clip(delShape)
-                    .background(if (canDel) palette.vermilionSoft else palette.elevatedL2)
-                    .clickable(
-                        enabled = canDel,
-                        interactionSource = delInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { backspace() },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
+            TactileOptionKeycap(
+                onClick = { backspace() },
+                colors = palette.tactileColors(if (canDel) KanaButtonTone.SURFACE_ELEVATED else KanaButtonTone.SURFACE_NEUTRAL),
+                enabled = canDel,
+                cornerRadius = KanaRadii.control,
+                lipDepth = KanaSpacing.bevelLipKeycap,
+                minHeight = KanaSpacing.minTouchTarget,
+                contentPadding = PaddingValues(horizontal = KanaSpacing.xs, vertical = KanaSpacing.xs),
+                modifier = Modifier.weight(1.35f),
+            ) { fg ->
                 Icon(
                     imageVector = KanaIcons.Back,
                     contentDescription = "Backspace",
-                    tint = if (canDel) palette.vermilion else palette.inkMuted,
-                    modifier = Modifier.size(18.dp),
+                    tint = fg,
+                    modifier = Modifier.size(KanaSpacing.closeGlyphSize),
                 )
             }
         }
 
-        // Full-width Check / Continue pill CTA
-        val ctaInteraction = remember { MutableInteractionSource() }
-        val ctaPressed by ctaInteraction.collectIsPressedAsState()
         val canSubmit = isAsking && typedInput.isNotBlank()
-        val ctaEnabled = isCorrect || canSubmit
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .iosPressScale(pressed = ctaPressed && ctaEnabled)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        isCorrect -> palette.matcha
-                        canSubmit -> palette.vermilion
-                        else -> palette.vermilion.copy(alpha = 0.42f)
-                    },
-                )
-                .clickable(
-                    enabled = ctaEnabled,
-                    interactionSource = ctaInteraction,
-                    indication = null,
-                    role = Role.Button,
-                ) {
-                    if (isCorrect) onContinueAfterReveal() else onSubmitTyped()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (isCorrect) "Continue" else "Check",
-                color = Color.White,
-                style = KanaType.headline,
-            )
-        }
+        TactileBevelTextButton(
+            text = if (isCorrect) "Continue" else "Check",
+            onClick = { if (isCorrect) onContinueAfterReveal() else onSubmitTyped() },
+            tone = if (isCorrect) KanaButtonTone.GOOD_GREEN else KanaButtonTone.BRAND_YUZU,
+            enabled = isCorrect || canSubmit,
+            cornerRadius = KanaRadii.control,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -283,32 +251,26 @@ private fun RomajiKeycap(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(12.dp)
+    val tone = if (isVowel) KanaButtonTone.SURFACE_ELEVATED else KanaButtonTone.SURFACE_NEUTRAL
 
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .iosPressScale(pressed = pressed && enabled)
-            .clip(shape)
-            .background(if (isVowel) palette.elevatedL2 else palette.studyPlate)
-            .border(0.5.dp, palette.studyPlateBorder, shape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+    TactileOptionKeycap(
+        onClick = onClick,
+        colors = palette.tactileColors(tone),
+        enabled = enabled,
+        cornerRadius = KanaRadii.control,
+        lipDepth = KanaSpacing.bevelLipKeycap,
+        minHeight = KanaSpacing.minTouchTarget,
+        contentPadding = PaddingValues(horizontal = KanaSpacing.xxs, vertical = KanaSpacing.xs),
+        modifier = modifier,
+    ) { fg ->
         Text(
             text = label,
-            color = if (enabled) palette.inkPrimary else palette.inkMuted,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = if (isVowel) 20.sp else 18.sp,
+            color = fg,
+            style = if (isVowel) {
+                KanaType.title2.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold)
+            } else {
+                KanaType.headline.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold)
+            },
             maxLines = 1,
         )
     }

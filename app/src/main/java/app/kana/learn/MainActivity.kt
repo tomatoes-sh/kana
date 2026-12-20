@@ -1,5 +1,6 @@
 package app.kana.learn
 
+import android.app.Activity
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -34,6 +35,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val legacyGoogleSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        viewModel.handleLegacyGoogleSignInResult(result.resultCode == Activity.RESULT_OK, result.data)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
@@ -45,8 +52,18 @@ class MainActivity : ComponentActivity() {
                 onExportJsonClick = { exportJsonLauncher.launch("kana_backup.json") },
                 onImportJsonClick = { importJsonLauncher.launch(arrayOf("application/json", "*/*")) },
                 onImportApkgClick = { importApkgLauncher.launch(arrayOf("*/*")) },
+                onSignInWithGoogleClick = {
+                    viewModel.signInWithGoogle(this) { intent ->
+                        legacyGoogleSignInLauncher.launch(intent)
+                    }
+                },
             )
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.flushPendingCloudSync()
     }
 
     private fun resolveDisplayName(uri: android.net.Uri): String? {

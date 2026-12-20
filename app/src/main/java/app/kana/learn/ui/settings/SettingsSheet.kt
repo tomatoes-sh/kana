@@ -15,47 +15,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.CompanionId
 import app.kana.learn.model.ThemeMode
 import app.kana.learn.model.UserSettings
+import app.kana.learn.sync.CloudSyncUiState
 import app.kana.learn.ui.components.*
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.motion.iosPressScale
-import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
-    settings: UserSettings,
-    importInProgress: Boolean,
-    importStatusMessage: String?,
-    importErrorKind: String?,
-    onDismiss: () -> Unit,
-    onSelectCompanion: (CompanionId) -> Unit = {},
-    onSelectAvatar: (String) -> Unit = {},
-    onSelectThemeMode: (ThemeMode) -> Unit,
-    onToggleAudioAutoPlay: (Boolean) -> Unit,
-    onToggleSlowAudioDefault: (Boolean) -> Unit,
-    onToggleSoundFx: (Boolean) -> Unit,
-    onToggleHaptics: (Boolean) -> Unit,
-    onToggleHandwritingFont: (Boolean) -> Unit,
-    onToggleReduceMotion: (Boolean) -> Unit,
-    onChangeDailyGoal: (Int) -> Unit,
-    onChangeNewKanaPerDay: (Int) -> Unit,
-    onChangeNewDeckCardsPerDay: (Int) -> Unit,
-    onTickHaptic: () -> Unit,
-    onExportJsonBackup: () -> Unit,
-    onImportJsonBackup: () -> Unit,
-    onImportApkgDeck: () -> Unit,
-    onRunDiagnostic: () -> Unit,
-    onResetProgress: () -> Unit,
-    onSelectCompanionId: (String) -> Unit = {},
+    settings: UserSettings, importInProgress: Boolean, importStatusMessage: String?, importErrorKind: String?,
+    onDismiss: () -> Unit, onSelectCompanion: (CompanionId) -> Unit = {}, onSelectAvatar: (String) -> Unit = {},
+    onSelectThemeMode: (ThemeMode) -> Unit, onToggleAudioAutoPlay: (Boolean) -> Unit,
+    onToggleSlowAudioDefault: (Boolean) -> Unit, onToggleSoundFx: (Boolean) -> Unit, onToggleHaptics: (Boolean) -> Unit,
+    onToggleHandwritingFont: (Boolean) -> Unit, onToggleReduceMotion: (Boolean) -> Unit,
+    onChangeDailyGoal: (Int) -> Unit, onChangeNewKanaPerDay: (Int) -> Unit, onChangeNewDeckCardsPerDay: (Int) -> Unit,
+    onTickHaptic: () -> Unit, onExportJsonBackup: () -> Unit, onImportJsonBackup: () -> Unit,
+    onImportApkgDeck: () -> Unit, onRunDiagnostic: () -> Unit, onResetProgress: () -> Unit,
+    onSelectCompanionId: (String) -> Unit = {}, cloudSync: CloudSyncUiState = CloudSyncUiState(),
+    onSignInWithGoogle: () -> Unit = {}, onSyncNow: () -> Unit = {}, onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
 ) {
     val palette = KanaThemeTokens.palette
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -68,30 +54,19 @@ fun SettingsSheet(
         contentColor = palette.inkPrimary,
     ) {
         SettingsSheetContent(
-            settings = settings,
-            importInProgress = importInProgress,
-            importStatusMessage = importStatusMessage,
-            importErrorKind = importErrorKind,
-            onDismiss = onDismiss,
-            onSelectCompanion = onSelectCompanion,
-            onSelectAvatar = onSelectAvatar,
-            onSelectThemeMode = onSelectThemeMode,
-            onToggleAudioAutoPlay = onToggleAudioAutoPlay,
-            onToggleSlowAudioDefault = onToggleSlowAudioDefault,
-            onToggleSoundFx = onToggleSoundFx,
-            onToggleHaptics = onToggleHaptics,
-            onToggleHandwritingFont = onToggleHandwritingFont,
-            onToggleReduceMotion = onToggleReduceMotion,
-            onChangeDailyGoal = onChangeDailyGoal,
-            onChangeNewKanaPerDay = onChangeNewKanaPerDay,
-            onChangeNewDeckCardsPerDay = onChangeNewDeckCardsPerDay,
-            onTickHaptic = onTickHaptic,
-            onExportJsonBackup = onExportJsonBackup,
-            onImportJsonBackup = onImportJsonBackup,
-            onImportApkgDeck = onImportApkgDeck,
-            onRunDiagnostic = onRunDiagnostic,
-            onResetProgress = onResetProgress,
-            onSelectCompanionId = onSelectCompanionId,
+            settings = settings, importInProgress = importInProgress, importStatusMessage = importStatusMessage,
+            importErrorKind = importErrorKind, onDismiss = onDismiss, onSelectCompanion = onSelectCompanion,
+            onSelectAvatar = onSelectAvatar, onSelectThemeMode = onSelectThemeMode,
+            onToggleAudioAutoPlay = onToggleAudioAutoPlay, onToggleSlowAudioDefault = onToggleSlowAudioDefault,
+            onToggleSoundFx = onToggleSoundFx, onToggleHaptics = onToggleHaptics,
+            onToggleHandwritingFont = onToggleHandwritingFont, onToggleReduceMotion = onToggleReduceMotion,
+            onChangeDailyGoal = onChangeDailyGoal, onChangeNewKanaPerDay = onChangeNewKanaPerDay,
+            onChangeNewDeckCardsPerDay = onChangeNewDeckCardsPerDay, onTickHaptic = onTickHaptic,
+            onExportJsonBackup = onExportJsonBackup, onImportJsonBackup = onImportJsonBackup,
+            onImportApkgDeck = onImportApkgDeck, onRunDiagnostic = onRunDiagnostic,
+            onResetProgress = onResetProgress, onSelectCompanionId = onSelectCompanionId,
+            cloudSync = cloudSync, onSignInWithGoogle = onSignInWithGoogle,
+            onSyncNow = onSyncNow, onSignOut = onSignOut, onDeleteAccount = onDeleteAccount,
         )
     }
 }
@@ -99,36 +74,25 @@ fun SettingsSheet(
 @Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SettingsSheetContent(
-    settings: UserSettings,
-    importInProgress: Boolean,
-    importStatusMessage: String?,
-    importErrorKind: String?,
-    onDismiss: () -> Unit,
-    onSelectCompanion: (CompanionId) -> Unit = {},
-    onSelectAvatar: (String) -> Unit = {},
-    onSelectThemeMode: (ThemeMode) -> Unit,
-    onToggleAudioAutoPlay: (Boolean) -> Unit,
-    onToggleSlowAudioDefault: (Boolean) -> Unit,
-    onToggleSoundFx: (Boolean) -> Unit,
-    onToggleHaptics: (Boolean) -> Unit,
-    onToggleHandwritingFont: (Boolean) -> Unit,
-    onToggleReduceMotion: (Boolean) -> Unit,
-    onChangeDailyGoal: (Int) -> Unit,
-    onChangeNewKanaPerDay: (Int) -> Unit,
-    onChangeNewDeckCardsPerDay: (Int) -> Unit,
-    onTickHaptic: () -> Unit,
-    onExportJsonBackup: () -> Unit,
-    onImportJsonBackup: () -> Unit,
-    onImportApkgDeck: () -> Unit,
-    onRunDiagnostic: () -> Unit,
-    onResetProgress: () -> Unit,
-    onSelectCompanionId: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
+    settings: UserSettings, importInProgress: Boolean, importStatusMessage: String?, importErrorKind: String?,
+    onDismiss: () -> Unit, onSelectCompanion: (CompanionId) -> Unit = {}, onSelectAvatar: (String) -> Unit = {},
+    onSelectThemeMode: (ThemeMode) -> Unit, onToggleAudioAutoPlay: (Boolean) -> Unit,
+    onToggleSlowAudioDefault: (Boolean) -> Unit, onToggleSoundFx: (Boolean) -> Unit, onToggleHaptics: (Boolean) -> Unit,
+    onToggleHandwritingFont: (Boolean) -> Unit, onToggleReduceMotion: (Boolean) -> Unit,
+    onChangeDailyGoal: (Int) -> Unit, onChangeNewKanaPerDay: (Int) -> Unit, onChangeNewDeckCardsPerDay: (Int) -> Unit,
+    onTickHaptic: () -> Unit, onExportJsonBackup: () -> Unit, onImportJsonBackup: () -> Unit,
+    onImportApkgDeck: () -> Unit, onRunDiagnostic: () -> Unit, onResetProgress: () -> Unit,
+    onSelectCompanionId: (String) -> Unit = {}, cloudSync: CloudSyncUiState = CloudSyncUiState(),
+    onSignInWithGoogle: () -> Unit = {}, onSyncNow: () -> Unit = {}, onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}, modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
     val themeModes = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
     val selectedThemeIdx = themeModes.indexOfFirst { it.id == settings.themeMode }.coerceAtLeast(0)
-    val previewRadius = concentricRadius(18.dp, 6.dp)
+    val previewRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
+    val toggleActive = if (palette.isDark) palette.gameGoodLip else palette.matcha
+    val badgeIconTint = if (palette.isDark) palette.brandOnFill else palette.studyPlate
+    var showResetDialog by remember { mutableStateOf(false) }
     val closeInt = remember { MutableInteractionSource() }
     val closePressed by closeInt.collectIsPressedAsState()
 
@@ -138,32 +102,52 @@ internal fun SettingsSheetContent(
             .background(palette.canvas)
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(horizontal = KanaSpacing.lg)
+            .padding(bottom = KanaSpacing.section),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xl),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
             IosSheetGrabber()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Settings", color = palette.inkPrimary, style = KanaType.title2)
-                    Text("Stored locally on this device", color = palette.inkSecondary, style = KanaType.subhead)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
+                    Text("Settings", color = palette.inkPrimary, style = KanaType.title2, modifier = Modifier.semantics { heading() })
+                    Text(
+                        text = if (cloudSync.isSignedIn) "Synced with Google · Offline ready" else "Stored locally on this phone",
+                        color = palette.inkSecondary,
+                        style = KanaType.subhead,
+                    )
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(KanaSpacing.minTouchTarget)
                         .iosPressScale(pressed = closePressed)
                         .clip(CircleShape)
                         .background(palette.studyPlate)
                         .clickable(interactionSource = closeInt, indication = null, role = Role.Button, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(KanaIcons.Close, contentDescription = "Close settings", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = KanaIcons.Close,
+                        contentDescription = "Close settings",
+                        tint = palette.inkPrimary,
+                        modifier = Modifier.size(KanaSpacing.closeGlyphSize),
+                    )
                 }
             }
         }
 
-        // Study Companion (5 hand-crafted 2D marker animals rendered live with MarkerAnimalRig)
+        SettingsAccountSection(
+            cloudSync = cloudSync,
+            onSignInWithGoogle = onSignInWithGoogle,
+            onSyncNow = onSyncNow,
+            onSignOut = onSignOut,
+            onDeleteAccount = onDeleteAccount,
+        )
+
         StudyCompanionPickerSection(
             activeCompanion = settings.activeCompanion,
             avatarId = settings.avatarId,
@@ -173,43 +157,49 @@ internal fun SettingsSheetContent(
             },
         )
 
-        // Appearance & Typography (.insetGrouped)
         InsetGroupedSection(
             header = "Appearance",
+            cornerRadius = KanaRadii.card,
             footer = "Dark mode uses true OLED black with elevated charcoal surfaces.",
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.md),
+            ) {
                 IosSegmentedControl(
                     options = listOf("Light", "Dark", "System"),
                     selectedIndex = selectedThemeIdx,
                     onSelect = { idx -> onSelectThemeMode(themeModes[idx]) },
+                    cornerRadius = KanaRadii.pill,
                 )
             }
-            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = palette.divider)
+            HorizontalDivider(
+                modifier = Modifier.padding(start = KanaSpacing.lg),
+                thickness = KanaSpacing.hairline,
+                color = palette.divider,
+            )
             InsetGroupedRow(
                 title = "Klee One handwriting font",
                 subtitle = "Cursive classroom kana shapes",
-                leading = { InsetGroupedIconBadge(KanaIcons.Library, palette.indigo) },
-                trailing = { LiquidToggle(settings.handwritingFont, onToggleHandwritingFont) },
+                leading = { InsetGroupedIconBadge(KanaIcons.Library, palette.indigo, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.handwritingFont, onToggleHandwritingFont, activeColor = toggleActive) },
                 showDivider = false,
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                    .padding(start = KanaSpacing.md, end = KanaSpacing.md, bottom = KanaSpacing.md)
                     .clip(RoundedCornerShape(previewRadius))
                     .background(palette.canvasAlt)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
             ) {
                 Text(
                     text = "き  さ  り  ふ",
                     color = palette.inkPrimary,
-                    fontFamily = studyGlyphFontFamily(settings.handwritingFont),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 36.sp,
-                    lineHeight = 44.sp,
+                    style = KanaStudyGlyphType.preview.copy(fontFamily = studyGlyphFontFamily(settings.handwritingFont)),
                 )
                 Text(
                     text = if (settings.handwritingFont) "Klee One active" else "Zen Kaku Gothic active",
@@ -219,48 +209,45 @@ internal fun SettingsSheetContent(
             }
         }
 
-        // Audio & Haptics (.insetGrouped)
-        InsetGroupedSection(header = "Audio & Haptics") {
+        InsetGroupedSection(
+            header = "Audio & haptics", cornerRadius = KanaRadii.card,
+        ) {
             InsetGroupedRow(
-                title = "Auto-play Japanese audio",
-                subtitle = "Plays native studio audio on new cards",
-                leading = { InsetGroupedIconBadge(KanaIcons.Speaker, palette.vermilion) },
-                trailing = { LiquidToggle(settings.audioAutoPlay, onToggleAudioAutoPlay) },
+                title = "Auto-play Japanese audio", subtitle = "Plays native studio audio on new cards",
+                leading = { InsetGroupedIconBadge(KanaIcons.Speaker, palette.brandInk, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.audioAutoPlay, onToggleAudioAutoPlay, activeColor = toggleActive) },
                 showDivider = true,
             )
             InsetGroupedRow(
-                title = "0.75x slow audio default",
-                subtitle = "Start exercises and flashcards slower",
-                leading = { InsetGroupedIconBadge(KanaIcons.Slow075, palette.amber) },
-                trailing = { LiquidToggle(settings.slowAudioDefault, onToggleSlowAudioDefault) },
+                title = "0.75x slow audio default", subtitle = "Start exercises and flashcards slower",
+                leading = { InsetGroupedIconBadge(KanaIcons.Slow075, palette.amber, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.slowAudioDefault, onToggleSlowAudioDefault, activeColor = toggleActive) },
                 showDivider = true,
             )
             InsetGroupedRow(
-                title = "Sound FX",
-                subtitle = "Tactile foley cues for answers and stamps",
-                leading = { InsetGroupedIconBadge(KanaIcons.Spark, palette.ankiNewBlue) },
-                trailing = { LiquidToggle(settings.soundFxEnabled, onToggleSoundFx) },
+                title = "Sound FX", subtitle = "Tactile foley cues for answers and stamps",
+                leading = { InsetGroupedIconBadge(KanaIcons.Spark, palette.ankiNewBlue, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.soundFxEnabled, onToggleSoundFx, activeColor = toggleActive) },
                 showDivider = true,
             )
             InsetGroupedRow(
-                title = "Haptics",
-                subtitle = "Crisp mechanical taps on keycaps and scrubbers",
-                leading = { InsetGroupedIconBadge(KanaIcons.Check, palette.ankiReviewGreen) },
-                trailing = { LiquidToggle(settings.hapticsEnabled, onToggleHaptics) },
+                title = "Haptics", subtitle = "Crisp mechanical taps on keycaps and scrubbers",
+                leading = { InsetGroupedIconBadge(KanaIcons.Check, palette.ankiReviewGreen, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.hapticsEnabled, onToggleHaptics, activeColor = toggleActive) },
                 showDivider = false,
             )
         }
 
-        // Accessibility (.insetGrouped)
         InsetGroupedSection(
             header = "Accessibility",
+            cornerRadius = KanaRadii.card,
             footer = "Replaces 3D flips, springs, and particle bursts with calm cross-fades and opaque glass chrome.",
         ) {
             InsetGroupedRow(
                 title = "Reduce motion",
                 subtitle = "Disables springs, confetti, and 3D rotation",
-                leading = { InsetGroupedIconBadge(KanaIcons.Settings, palette.plum) },
-                trailing = { LiquidToggle(settings.reduceMotion, onToggleReduceMotion) },
+                leading = { InsetGroupedIconBadge(KanaIcons.Settings, palette.plum, iconTint = badgeIconTint) },
+                trailing = { LiquidToggle(settings.reduceMotion, onToggleReduceMotion, activeColor = toggleActive) },
                 showDivider = false,
             )
         }
@@ -290,20 +277,47 @@ internal fun SettingsSheetContent(
 
         InsetGroupedSection(
             header = "Reset",
-            footer = "Clears FSRS review history, mastery levels, and mix-up counts on this device. This cannot be undone.",
+            cornerRadius = KanaRadii.card,
+            footer = "Clears FSRS review history, mastery levels, and mix-up counts on this phone. This cannot be undone.",
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Reset progress", color = palette.ankiLearnRed, style = KanaType.headline)
-                SlideToConfirm("Slide to reset progress", onResetProgress, confirmedLabel = "Progress cleared", accentColor = palette.ankiLearnRed)
+            Box(modifier = Modifier.fillMaxWidth().padding(KanaSpacing.md)) {
+                TactileBevelTextButton(
+                    text = "Reset progress",
+                    onClick = { showResetDialog = true },
+                    tone = KanaButtonTone.AGAIN_CORAL,
+                    cornerRadius = previewRadius,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
         Text(
-            text = "kana v3.0.0 · Local SQLite v2 + FSRS-5",
+            text = if (cloudSync.isSignedIn) "kana v4.1.0 · Cloud synced & offline ready" else "kana v4.1.0 · Offline on this phone",
             color = palette.inkMuted,
             style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = KanaSpacing.xs, bottom = KanaSpacing.sm),
+        )
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            containerColor = palette.studyPlateElevated,
+            titleContentColor = palette.inkPrimary,
+            textContentColor = palette.inkSecondary,
+            title = { Text("Reset all local progress?", style = KanaType.headline) },
+            text = { Text("Clears mastery levels, FSRS history, streak, and personal mnemonics on this device.", style = KanaType.subhead) },
+            confirmButton = {
+                TextButton(onClick = { showResetDialog = false; onResetProgress() }) {
+                    Text("Reset progress", color = palette.ankiLearnRed, style = KanaType.headline)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text("Cancel", color = palette.ankiNewBlue, style = KanaType.headline)
+                }
+            },
         )
     }
 }

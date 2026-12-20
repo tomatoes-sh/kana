@@ -25,13 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 import kotlin.math.roundToInt
 
 /**
@@ -49,7 +47,7 @@ fun MasteryRing(
     centerSubLabel: String? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val accent = accentColor ?: palette.vermilion
+    val accent = accentColor ?: palette.brandFill
     val clamped = progress.coerceIn(0f, 1f)
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
@@ -115,19 +113,14 @@ fun MasteryRing(
                     Text(
                         text = centerLabel,
                         color = palette.inkPrimary,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = KanaType.body.copy(fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"),
                     )
                 }
                 if (centerSubLabel != null) {
                     Text(
                         text = centerSubLabel,
                         color = palette.inkMuted,
-                        fontFamily = ZenMaruFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp,
+                        style = KanaType.caption1,
                     )
                 }
             }
@@ -167,7 +160,7 @@ fun WeeklyHabitPebbles(
                 Modifier
             }
             val countColor = when {
-                count >= 10 && palette.isDark -> Color(0xFF06210E)
+                count >= 10 && palette.isDark -> palette.gameGoodOnFill
                 count >= 10 -> Color.White
                 else -> palette.inkPrimary
             }
@@ -178,7 +171,7 @@ fun WeeklyHabitPebbles(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(fillColor)
                         .then(borderMod),
@@ -188,19 +181,14 @@ fun WeeklyHabitPebbles(
                         Text(
                             text = count.coerceAtMost(99).toString(),
                             color = countColor,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = KanaType.footnote.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                         )
                     }
                 }
                 Text(
                     text = dayLabel.take(2),
                     color = palette.inkMuted,
-                    fontFamily = ZenMaruFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
+                    style = KanaType.footnote,
                 )
             }
         }
@@ -247,7 +235,7 @@ fun FsrsForecastChart(
                     val lit = s < activeSegs
                     val segColor = when {
                         !lit -> palette.wakeUnlit.copy(alpha = 0.55f)
-                        i == 0 -> palette.vermilion
+                        i == 0 -> palette.brandFill
                         else -> lerp(accent.copy(alpha = 0.65f), accent, s.toFloat() / maxSegs)
                     }
                     drawRoundRect(
@@ -264,9 +252,9 @@ fun FsrsForecastChart(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Today", color = palette.inkMuted, fontFamily = ZenMaruFamily, fontSize = 11.sp)
-            Text("+7d", color = palette.inkMuted, fontFamily = ZenMaruFamily, fontSize = 11.sp)
-            Text("+14d", color = palette.inkMuted, fontFamily = ZenMaruFamily, fontSize = 11.sp)
+            Text("Today", color = palette.inkMuted, style = KanaType.footnote)
+            Text("+7d", color = palette.inkMuted, style = KanaType.footnote.copy(fontFeatureSettings = "tnum"))
+            Text("+14d", color = palette.inkMuted, style = KanaType.footnote.copy(fontFeatureSettings = "tnum"))
         }
     }
 }

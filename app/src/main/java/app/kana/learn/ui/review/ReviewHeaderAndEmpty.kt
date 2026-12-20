@@ -6,7 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -14,38 +24,51 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import app.kana.learn.model.CardFlag
 import app.kana.learn.model.ReviewUiState
-import app.kana.learn.ui.art.AnimalMood
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
 import app.kana.learn.ui.components.KanaSprings
-import app.kana.learn.ui.components.StudyPlate
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
+import app.kana.learn.ui.icons.CandyEmblem
+import app.kana.learn.ui.icons.CandyEmblemKind
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.KanaLottieAssets
+import app.kana.learn.ui.lottie.MicroBurstLottieOverlay
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.RollingNumberText
 import app.kana.learn.ui.motion.iosPressScale
-import app.kana.learn.ui.theme.*
-import kotlinx.coroutines.delay
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaMotion
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun ReviewStudioHeader(
     state: ReviewUiState,
     activeDeckTitle: String,
     slowMode: Boolean,
+    reviewCombo: Int,
+    streakBurstTrigger: Int,
     onOpenDeckPicker: () -> Unit,
     onOpenStats: () -> Unit,
     onUndo: () -> Unit,
@@ -58,26 +81,53 @@ internal fun ReviewStudioHeader(
     val palette = KanaThemeTokens.palette
     var showActionsMenu by remember { mutableStateOf(false) }
     val card = state.currentCard
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = KanaSpacing.minTouchTarget),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
     ) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             LiquidGlassHeaderPill(
                 onClick = onOpenDeckPicker,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = KanaSpacing.md, vertical = KanaSpacing.sm),
             ) {
                 Text(
                     text = activeDeckTitle,
                     color = palette.inkPrimary,
                     style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
+                    maxLines = if (isAx) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Icon(KanaIcons.ChevronDown, contentDescription = "Switch deck", tint = palette.inkSecondary, modifier = Modifier.size(16.dp))
+                Icon(KanaIcons.ChevronDown, "Switch deck", tint = palette.inkSecondary, modifier = Modifier.size(KanaSpacing.iconSm))
+            }
+        }
+
+        if (reviewCombo >= 2 && card != null) {
+            Box(contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (reviewCombo >= 5) palette.brandSoft else palette.elevatedL2)
+                        .padding(horizontal = KanaSpacing.smPlus, vertical = KanaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
+                ) {
+                    CandyEmblem(kind = CandyEmblemKind.FLAME, size = KanaSpacing.iconSm)
+                    Text(
+                        text = "${reviewCombo}x",
+                        color = if (reviewCombo >= 5) palette.brandInk else palette.inkPrimary,
+                        style = KanaType.footnote.copy(fontWeight = FontWeight.Bold).tabular(),
+                    )
+                }
+                MicroBurstLottieOverlay(
+                    assetName = KanaLottieAssets.STREAK_HALO_BURST,
+                    triggerKey = streakBurstTrigger,
+                    durationMs = KanaMotion.BURST_STREAK_MS,
+                    modifier = Modifier.size(KanaSpacing.burstStreakSize),
+                )
             }
         }
 
@@ -95,16 +145,16 @@ internal fun ReviewStudioHeader(
                     text = { Text(if (slowMode) "Normal speed (1.0x)" else "Slow audio (0.75x)", color = palette.inkPrimary, style = KanaType.subhead) },
                     onClick = { showActionsMenu = false; onToggleSlow() },
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
                 CardFlag.entries.forEach { flag ->
                     val active = card?.flag == flag.code
                     DropdownMenuItem(
                         text = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(flagTintColor(flag, palette)))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm)) {
+                                Box(Modifier.size(KanaSpacing.smPlus).clip(CircleShape).background(flagTintColor(flag, palette)))
                                 Text(
                                     text = if (flag == CardFlag.NONE) "Clear flag" else "Flag ${flag.label}",
-                                    color = if (active) palette.vermilion else palette.inkPrimary,
+                                    color = if (active) palette.brandInk else palette.inkPrimary,
                                     style = KanaType.subhead.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
                                 )
                             }
@@ -112,12 +162,12 @@ internal fun ReviewStudioHeader(
                         onClick = { showActionsMenu = false; onSetFlag(flag) },
                     )
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
                 DropdownMenuItem(
                     text = { Text("Bury until tomorrow", color = palette.inkPrimary, style = KanaType.subhead) },
                     onClick = { showActionsMenu = false; onBuryCard() },
                 )
-                HorizontalDivider(Modifier.padding(top = 4.dp), thickness = 0.5.dp, color = palette.divider)
+                HorizontalDivider(Modifier.padding(top = KanaSpacing.xs), thickness = KanaSpacing.hairline, color = palette.divider)
                 DropdownMenuItem(
                     text = { Text("Suspend card", color = palette.ankiLearnRed, style = KanaType.subhead.copy(fontWeight = FontWeight.Bold)) },
                     onClick = { showActionsMenu = false; onSuspendCard() },
@@ -139,22 +189,19 @@ internal fun AnkiThreeCounterStrip(
     val palette = KanaThemeTokens.palette
     val guideInt = remember { MutableInteractionSource() }
     val guidePressed by guideInt.collectIsPressedAsState()
+    val chipRadius = KanaRadii.concentric(KanaRadii.keycap, KanaSpacing.xs)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.studyPlate)
-            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(KanaRadii.keycap)).background(palette.studyPlate).padding(KanaSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
     ) {
-        AnkiBucketChip("New", newCount, palette.ankiNewBlue, palette.ankiNewBlueSoft, activeBucket == "new", Modifier.weight(1f))
-        AnkiBucketChip("Learn", learningCount, palette.ankiLearnRed, palette.ankiLearnRedSoft, activeBucket == "learning", Modifier.weight(1f))
-        AnkiBucketChip("Due", reviewCount, palette.ankiReviewGreen, palette.ankiReviewGreenSoft, activeBucket == "review", Modifier.weight(1f))
+        AnkiBucketChip("New", newCount, palette.ankiNewBlue, palette.ankiNewBlueSoft, activeBucket == "new", chipRadius, Modifier.weight(1f))
+        AnkiBucketChip("Learn", learningCount, palette.ankiLearnRed, palette.ankiLearnRedSoft, activeBucket == "learning", chipRadius, Modifier.weight(1f))
+        AnkiBucketChip("Due", reviewCount, palette.ankiReviewGreen, palette.ankiReviewGreenSoft, activeBucket == "review", chipRadius, Modifier.weight(1f))
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(KanaSpacing.minTouchTarget)
                 .iosPressScale(pressed = guidePressed)
                 .clip(CircleShape)
                 .background(palette.canvasAlt)
@@ -174,27 +221,29 @@ private fun AnkiBucketChip(
     accentColor: Color,
     softColor: Color,
     active: Boolean,
+    cornerRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     val pillBg by animateColorAsState(if (active) softColor else Color.Transparent, KanaSprings.snappyOrFade(reduceMotion), label = "bucketBg")
-    val underlineW by animateDpAsState(if (active) 28.dp else 0.dp, KanaSprings.snappyOrFade(reduceMotion), label = "bucketLine")
+    val underlineW by animateDpAsState(if (active) KanaSpacing.bucketUnderlineWidth else KanaSpacing.none, KanaSprings.snappyOrFade(reduceMotion), label = "bucketLine")
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .background(pillBg)
-            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .padding(horizontal = KanaSpacing.xs, vertical = KanaSpacing.xs)
             .semantics { contentDescription = "$label queue: $count" },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = if (active) accentColor else palette.inkSecondary, style = KanaType.caption1.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
+            Text(label, color = if (active) accentColor else palette.inkSecondary, style = KanaType.caption1.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Medium), maxLines = if (isAx) Int.MAX_VALUE else 1)
             RollingNumberText(value = count, color = accentColor, style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold))
         }
-        Box(Modifier.width(underlineW).height(2.5.dp).clip(CircleShape).background(accentColor))
+        Box(Modifier.width(underlineW).height(KanaSpacing.bucketUnderlineHeight).clip(CircleShape).background(accentColor))
     }
 }
 
@@ -205,106 +254,13 @@ private fun HeaderIconAction(icon: ImageVector, contentDescription: String, enab
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(KanaSpacing.minTouchTarget)
             .iosPressScale(pressed = pressed && enabled)
             .clip(CircleShape)
             .background(palette.studyPlate)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = if (enabled) palette.inkPrimary else palette.inkMuted.copy(alpha = 0.42f), modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-internal fun ReviewLearningCooldownState(
-    readyAtMs: Long,
-    pendingCount: Int,
-    onStudyAheadNow: () -> Unit,
-    onOpenPath: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = KanaThemeTokens.palette
-    var nowMs by remember(readyAtMs) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(readyAtMs) {
-        while (true) {
-            nowMs = System.currentTimeMillis()
-            if (nowMs >= readyAtMs) break
-            delay(1000L)
-        }
-    }
-    val sec = ((readyAtMs - nowMs).coerceAtLeast(0L) / 1000L).toInt()
-    val countdown = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
-    val cardWord = if (pendingCount == 1) "card" else "cards"
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        StudyPlate(elevated = false, cornerRadius = 24.dp, contentPadding = PaddingValues(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MarkerAnimalRig(MarkerAnimal.TANUKI, mood = AnimalMood.IDLE, size = 104.dp, contentDescription = "Tanuki waiting between review steps")
-                Box(Modifier.clip(CircleShape).background(palette.ankiLearnRedSoft).padding(horizontal = 14.dp, vertical = 7.dp)) {
-                    Text("$pendingCount learning $cardWord cooling down · $countdown", color = palette.ankiLearnRed, style = KanaType.subhead.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold).tabular())
-                }
-                Text("Spacing strengthens recall", color = palette.inkPrimary, style = KanaType.title2, textAlign = TextAlign.Center)
-                Text("Anki pauses briefly before repeating a learning card so you retrieve it from real memory.", color = palette.inkSecondary, style = KanaType.subhead, textAlign = TextAlign.Center)
-                ReviewPillButton("Study ahead now", palette.vermilion, Color.White, onStudyAheadNow, Modifier.fillMaxWidth().height(52.dp))
-                ReviewPillButton("Open Path", palette.canvasAlt, palette.inkPrimary, onOpenPath, Modifier.fillMaxWidth().height(50.dp))
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ReviewEmptyState(
-    isEmptyDeck: Boolean,
-    reviewsToday: Int,
-    deckTitle: String,
-    onOpenPath: () -> Unit,
-    onStartSpeedRound: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = KanaThemeTokens.palette
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        StudyPlate(elevated = false, cornerRadius = 24.dp, contentPadding = PaddingValues(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (isEmptyDeck) {
-                    MarkerAnimalRig(MarkerAnimal.TANUKI, mood = AnimalMood.THINKING, size = 124.dp, contentDescription = "Curious Tanuki waiting for study cards")
-                } else {
-                    MarkerAnimalRig(MarkerAnimal.SHIBA, mood = AnimalMood.SLEEPING, size = 136.dp, contentDescription = "Sleeping Shiba Inu resting after clearing reviews")
-                }
-                if (!isEmptyDeck && reviewsToday > 0) {
-                    Row(Modifier.clip(CircleShape).background(palette.ankiReviewGreenSoft).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RollingNumberText(value = reviewsToday, color = palette.ankiReviewGreen, style = KanaType.footnote, suffix = " reviewed today")
-                    }
-                }
-                Text(if (isEmptyDeck) "No cards in $deckTitle yet" else "Reviews clear for today", color = palette.inkPrimary, style = KanaType.title2, textAlign = TextAlign.Center)
-                Text(
-                    text = if (isEmptyDeck) "Finish a unit on Path or import an .apkg deck in Settings to fill this queue."
-                    else "All scheduled FSRS-5 cards are resting. Next reviews surface right before memory fades.",
-                    color = palette.inkSecondary,
-                    style = KanaType.subhead,
-                    textAlign = TextAlign.Center,
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!isEmptyDeck) ReviewPillButton("60s Sprint", palette.canvasAlt, palette.inkPrimary, onStartSpeedRound, Modifier.weight(1f).height(52.dp))
-                    ReviewPillButton("Open Path", palette.vermilion, Color.White, onOpenPath, Modifier.weight(1f).height(52.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReviewPillButton(label: String, bg: Color, fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        modifier = modifier
-            .iosPressScale(pressed = pressed)
-            .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = fg, style = KanaType.headline)
+        Icon(icon, contentDescription, tint = if (enabled) palette.inkPrimary else palette.inkMuted.copy(alpha = KanaAlphas.disabledFill), modifier = Modifier.size(KanaSpacing.inlineIconSize))
     }
 }

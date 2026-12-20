@@ -887,15 +887,21 @@ class KanaDatabase(
 
     fun loadCompletedUnitIds(): Set<String> = loadIdSet("unit_progress", "unit_id")
 
+    fun loadCompletedUnitsMap(): Map<String, Long> = loadIdTimestampMap("unit_progress", "unit_id", "completed_at")
+
     fun markUnitCompleted(unitId: String, nowMs: Long = System.currentTimeMillis()) =
         insertIdRow(writableDatabase, "unit_progress", "unit_id", "completed_at", unitId, nowMs, SQLiteDatabase.CONFLICT_REPLACE)
 
     fun loadUnlockedBadges(): Set<String> = loadIdSet("unlocked_badges", "badge_id")
 
+    fun loadUnlockedBadgesMap(): Map<String, Long> = loadIdTimestampMap("unlocked_badges", "badge_id", "unlocked_at")
+
     fun unlockBadge(badgeId: String, nowMs: Long = System.currentTimeMillis()) =
         insertIdRow(writableDatabase, "unlocked_badges", "badge_id", "unlocked_at", badgeId, nowMs, SQLiteDatabase.CONFLICT_IGNORE)
 
     fun loadUnlockedStickers(): Set<String> = loadIdSet("unlocked_stickers", "sticker_id")
+
+    fun loadUnlockedStickersMap(): Map<String, Long> = loadIdTimestampMap("unlocked_stickers", "sticker_id", "unlocked_at")
 
     fun unlockSticker(stickerId: String, nowMs: Long = System.currentTimeMillis()) =
         insertIdRow(writableDatabase, "unlocked_stickers", "sticker_id", "unlocked_at", stickerId, nowMs, SQLiteDatabase.CONFLICT_IGNORE)
@@ -904,6 +910,14 @@ class KanaDatabase(
         val out = linkedSetOf<String>()
         readableDatabase.rawQuery("SELECT $column FROM $table", null).use { c ->
             while (c.moveToNext()) out.add(c.getString(0))
+        }
+        return out
+    }
+
+    private fun loadIdTimestampMap(table: String, idCol: String, tsCol: String): Map<String, Long> {
+        val out = linkedMapOf<String, Long>()
+        readableDatabase.rawQuery("SELECT $idCol, $tsCol FROM $table", null).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getLong(1)
         }
         return out
     }
@@ -1003,17 +1017,27 @@ class KanaDatabase(
         KanaDbSchema.ALL_TABLES.forEach { db.delete(it, null, null) }
     }
 
-    fun exportSnapshot(nowMs: Long = System.currentTimeMillis()): UserBackupSnapshot = UserBackupSnapshot(
-        version = 1,
-        exportedAt = nowMs,
-        settings = loadSettings(),
-        srsCards = loadAllSrsCards(),
-        masteryRecords = loadAllMastery().values.toList(),
-        confusions = loadConfusions(),
-        completedUnitIds = loadCompletedUnitIds().toList(),
-        unlockedBadges = loadUnlockedBadges().toList(),
-        unlockedStickers = loadUnlockedStickers().toList(),
-    )
+    fun exportSnapshot(nowMs: Long = System.currentTimeMillis()): UserBackupSnapshot {
+        val unitsMap = loadCompletedUnitsMap()
+        val badgesMap = loadUnlockedBadgesMap()
+        val stickersMap = loadUnlockedStickersMap()
+        return UserBackupSnapshot(
+            version = 2,
+            exportedAt = nowMs,
+            settings = loadSettings(),
+            srsCards = loadAllSrsCards(),
+            masteryRecords = loadAllMastery().values.toList(),
+            confusions = loadConfusions(),
+            completedUnitIds = unitsMap.keys.toList(),
+            unlockedBadges = badgesMap.keys.toList(),
+            unlockedStickers = stickersMap.keys.toList(),
+            unitCompletedAt = unitsMap,
+            badgeUnlockedAt = badgesMap,
+            stickerUnlockedAt = stickersMap,
+            customDecks = loadCustomDecks(),
+            reviewLogs = loadRecentReviewLogs(limit = 2000),
+        )
+    }
 
     fun restoreSnapshot(snapshot: UserBackupSnapshot) = inTransaction { db ->
         KanaDbSchema.ALL_TABLES.forEach { db.delete(it, null, null) }
@@ -1035,14 +1059,33 @@ class KanaDatabase(
         bulkInsertSrsCardsInternal(db, normalizedCards, ignoreConflicts = false)
         snapshot.masteryRecords.forEach { upsertMasteryInternal(db, it) }
         snapshot.confusions.forEach { insertConfusion(db, it) }
-        snapshot.completedUnitIds.forEach {
-            insertIdRow(db, "unit_progress", "unit_id", "completed_at", it, snapshot.exportedAt, SQLiteDatabase.CONFLICT_REPLACE)
+        val unitIds = (snapshot.completedUnitIds + snapshot.unitCompletedAt.keys).distinct()
+        unitIds.forEach { id ->
+            val ts = snapshot.unitCompletedAt[id] ?: snapshot.exportedAt
+            insertIdRow(db, "unit_progress", "unit_id", "completed_at", id, ts, SQLiteDatabase.CONFLICT_REPLACE)
         }
-        snapshot.unlockedBadges.forEach {
-            insertIdRow(db, "unlocked_badges", "badge_id", "unlocked_at", it, snapshot.exportedAt, SQLiteDatabase.CONFLICT_REPLACE)
+        val badgeIds = (snapshot.unlockedBadges + snapshot.badgeUnlockedAt.keys).distinct()
+        badgeIds.forEach { id ->
+            val ts = snapshot.badgeUnlockedAt[id] ?: snapshot.exportedAt
+            insertIdRow(db, "unlocked_badges", "badge_id", "unlocked_at", id, ts, SQLiteDatabase.CONFLICT_REPLACE)
         }
-        snapshot.unlockedStickers.forEach {
-            insertIdRow(db, "unlocked_stickers", "sticker_id", "unlocked_at", it, snapshot.exportedAt, SQLiteDatabase.CONFLICT_REPLACE)
+        val stickerIds = (snapshot.unlockedStickers + snapshot.stickerUnlockedAt.keys).distinct()
+        stickerIds.forEach { id ->
+            val ts = snapshot.stickerUnlockedAt[id] ?: snapshot.exportedAt
+            insertIdRow(db, "unlocked_stickers", "sticker_id", "unlocked_at", id, ts, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        snapshot.customDecks.forEach { deck ->
+            val values = ContentValues().apply {
+                put("id", deck.id)
+                put("name", deck.name)
+                put("card_count", deck.cardCount)
+                put("imported_at", deck.importedAt)
+                put("source_file", deck.sourceFile)
+            }
+            db.insertWithOnConflict("custom_decks", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        snapshot.reviewLogs.sortedBy { it.reviewedAt }.forEach { entry ->
+            insertReviewLogInternal(db, entry)
         }
     }
 

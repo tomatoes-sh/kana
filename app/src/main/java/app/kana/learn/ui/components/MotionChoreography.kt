@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.kana.learn.ui.motion.RollingNumberText
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
@@ -93,7 +95,7 @@ fun RollingCounterText(
         style = style,
         prefix = prefix,
         suffix = suffix,
-        reduceMotion = LocalReduceMotion.current,
+        reduceMotion = rememberEffectiveReduceMotion(),
     )
 }
 
@@ -103,7 +105,7 @@ fun RollingCounterText(
  */
 @Composable
 fun Modifier.dampedErrorShake(shakeTrigger: Int): Modifier {
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     if (reduceMotion) return this
 
     val density = LocalDensity.current
@@ -114,7 +116,7 @@ fun Modifier.dampedErrorShake(shakeTrigger: Int): Modifier {
             progress.snapTo(0f)
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 360, easing = LinearEasing),
+                animationSpec = tween(durationMillis = KanaMotion.ERROR_SHAKE_MS, easing = LinearEasing),
             )
         }
     }
@@ -147,7 +149,7 @@ fun Modifier.staggeredSpringReveal(
     index: Int,
     key: Any = Unit,
 ): Modifier {
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     if (reduceMotion) return this
 
     val density = LocalDensity.current

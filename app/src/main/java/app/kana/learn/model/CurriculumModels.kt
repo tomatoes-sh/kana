@@ -22,10 +22,28 @@ enum class ScriptType(val id: String) {
 }
 
 enum class CompanionId(val id: String, val displayName: String, val jpName: String, val role: String) {
-    KOALA("koala", "Koko", "ココ", "Calm"),
-    SHIBA("shiba", "Hachi", "ハチ", "Brisk"),
-    TANUKI("tanuki", "Poko", "ポコ", "Witty"),
-    CAT("cat", "Mikan", "ミカン", "Quiet"),
+    HACHI("hachi", "Hachi", "ハチ", "Shiba guide"),
+    REI("rei", "Rei", "レイ", "Night clerk"),
+    MINA("mina", "Mina", "ミナ", "Tokyo commuter"),
+    KENJI("kenji", "Kenji", "ケンジ", "Ramen chef"),
+    POKO("poko", "Poko", "ポコ", "Tea tanuki");
+
+    companion object {
+        // Legacy compatibility aliases for existing persisted preferences & v3 callers
+        val KOALA: CompanionId = HACHI
+        val SHIBA: CompanionId = HACHI
+        val TANUKI: CompanionId = POKO
+        val CAT: CompanionId = REI
+
+        fun fromId(raw: String?): CompanionId = when (raw?.trim()?.lowercase()) {
+            "hachi", "koala", "koko", "shiba", "kurama", "fox", "kitsune" -> HACHI
+            "rei", "cat", "mikan", "maneki" -> REI
+            "mina", "tsuru", "crane" -> MINA
+            "kenji", "chef" -> KENJI
+            "poko", "tanuki" -> POKO
+            else -> HACHI
+        }
+    }
 }
 
 enum class ThemeMode(val id: String) {

@@ -1,6 +1,6 @@
 [versions]
 agp = "9.4.1"
-kotlin = "2.2.10"
+kotlin = "2.4.21"
 composeBom = "2025.05.00"
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
@@ -9,7 +9,13 @@ navigationCompose = "2.9.0"
 splashScreen = "1.0.1"
 kotlinxSerialization = "1.8.1"
 kotlinxCoroutines = "1.10.1"
+firebaseBom = "35.3.0"
+googleServices = "4.6.0"
+credentials = "1.5.0"
+googleid = "1.2.1"
+playServicesAuth = "21.3.0"
 media3 = "1.5.1"
+lottie = "6.6.2"
 commonsCompress = "1.27.1"
 zstdJni = "1.5.6-9"
 junit = "4.13.2"
@@ -37,9 +43,19 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "kotlinxCoroutines" }
+
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
+androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
 
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 zstd-jni-aar = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstdJni" }
@@ -56,3 +72,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

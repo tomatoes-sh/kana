@@ -55,19 +55,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaRadii
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Computes Apple HIG concentric corner radius (r_inner = outer - inset, floored at 8.dp)
- * so nested cards, media tiles, and pills share arc centers with their parent container.
+ * Exact Apple HIG concentric corner radius: r_inner = max(0.dp, outer - inset).
  */
-fun concentricRadius(outer: Dp, inset: Dp): Dp = (outer - inset).coerceAtLeast(8.dp)
+fun concentricRadius(outer: Dp, inset: Dp): Dp = KanaRadii.concentric(outer, inset)
 
 /**
  * Borderless tonal study surface (#FFFFFF on #F4F1EA in Light; #1C1C1E / #2C2C2E on #000000 in Dark).
@@ -121,7 +120,7 @@ fun SpringKeycap(
     content: @Composable RowScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -229,7 +228,7 @@ fun LiquidToggle(
     activeColor: Color? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val resolvedActive = activeColor ?: palette.vermilion
 
     val trackColor by animateColorAsState(
@@ -287,7 +286,7 @@ fun SlideToConfirm(
     accentColor: Color? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val accent = accentColor ?: palette.vermilion
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -338,9 +337,7 @@ fun SlideToConfirm(
         Text(
             text = if (confirmed) confirmedLabel else label,
             color = if (confirmed) Color.White else accent,
-            fontFamily = ZenMaruFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
+            style = KanaType.body.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(start = if (confirmed) 0.dp else 28.dp),

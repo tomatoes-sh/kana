@@ -1,5 +1,6 @@
 package app.kana.learn.ui.path
 
+import app.kana.learn.model.CompanionId
 import app.kana.learn.model.CompanionProfile
 import app.kana.learn.model.GateProgressStatus
 import app.kana.learn.model.JlptTrackMeta
@@ -14,8 +15,13 @@ fun buildKanaPathChapters(
 ): List<PathChapterUi> {
     val unitById = catalog.pathUnits.associateBy { it.id }
     val metaById = catalog.unitMeta.associateBy { it.unitId }
-    val orderedCompanions = listOf("koala", "shiba", "tanuki", "cat")
-        .mapNotNull { id -> companions.firstOrNull { it.id == id } }
+    val orderedCompanions = listOf(
+        CompanionId.HACHI.id,
+        CompanionId.REI.id,
+        CompanionId.MINA.id,
+        CompanionId.KENJI.id,
+        CompanionId.POKO.id,
+    ).mapNotNull { id -> companions.firstOrNull { it.id == id } }
     val fallbackComp = companions.firstOrNull()
 
     val kanaTrailTips = listOf(
@@ -76,8 +82,8 @@ fun buildKanaPathChapters(
                     chapterIndex = chapter.order,
                     title = chapter.title,
                     subtitle = chapter.subtitle,
-                    companionId = comp?.id ?: "koala",
-                    companionName = comp?.name ?: "Fude Note",
+                    companionId = comp?.id ?: CompanionId.HACHI.id,
+                    companionName = comp?.name ?: "Hachi",
                     trailheadTip = tip,
                     gateBeforeChapter = if (idxInSection == 0) gateForSection else null,
                     units = nodes,
@@ -95,7 +101,8 @@ fun buildJlptPathChapters(
     companions: List<CompanionProfile>,
 ): List<PathChapterUi> {
     val unitById = units.associateBy { it.id }
-    val comp = companions.firstOrNull { it.id == trackMeta.animal } ?: companions.firstOrNull()
+    val resolvedId = CompanionId.fromId(trackMeta.animal).id
+    val comp = companions.firstOrNull { it.id == resolvedId } ?: companions.firstOrNull()
     val quips = comp?.voice?.pathQuips.orEmpty()
     var activeAssigned = false
     var runningUnitNumber = 0
@@ -128,8 +135,8 @@ fun buildJlptPathChapters(
             chapterIndex = chapter.index,
             title = chapter.title,
             subtitle = chapter.subtitle,
-            companionId = comp?.id ?: trackMeta.animal,
-            companionName = comp?.name ?: "Fude Note",
+            companionId = comp?.id ?: resolvedId,
+            companionName = comp?.name ?: "Hachi",
             trailheadTip = tip,
             gateBeforeChapter = null,
             units = nodes,

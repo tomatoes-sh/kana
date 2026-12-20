@@ -1,44 +1,64 @@
 package app.kana.learn.ui.lesson
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.audio.BenchoFoleySynthesizer
 import app.kana.learn.audio.FoleySound
 import app.kana.learn.audio.HapticComposer
 import app.kana.learn.audio.HapticCue
 import app.kana.learn.model.LessonQuestion
 import app.kana.learn.ui.components.KanaSprings
+import app.kana.learn.ui.components.TactileOptionKeycap
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.CardDealContainer
 import app.kana.learn.ui.motion.InkSparkBurst
-import app.kana.learn.ui.motion.iosPressScale
-import app.kana.learn.ui.theme.*
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaMotion
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaStudyGlyphType
+import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalHandwritingFont
+import app.kana.learn.ui.theme.ZenKakuFamily
+import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.tabular
+import app.kana.learn.ui.theme.tactileColors
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -46,9 +66,8 @@ import kotlinx.coroutines.launch
 private data class MatchColumnItem(val pairKey: Int, val label: String)
 
 /**
- * Rapid 4x2 Tap-to-Match board (left: 4 JP glyphs/words; right: 4 shuffled readings/meanings).
- * Matches flash green + InkSparkBurst + HapticComposer light impact and smoothly recede;
- * mismatches fire a horizontal spring shake + warm bump foley and increment mistakes.
+ * Rapid 4x2 Tap-to-Match board built on R3.1 TactileOptionKeycap tiles.
+ * Matches flash GOOD_GREEN + InkSparkBurst; mismatches shake horizontally + warm bump foley.
  */
 @Composable
 internal fun PairMatchStage(
@@ -59,7 +78,7 @@ internal fun PairMatchStage(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val glyphFont = studyGlyphFontFamily(LocalHandwritingFont.current)
     val context = LocalContext.current
     val haptics = remember(context) { HapticComposer.getInstance(context) }
@@ -99,7 +118,7 @@ internal fun PairMatchStage(
             haptics.play(HapticCue.SELECT, hapticsEnabled = hapticsEnabled)
             foley.play(FoleySound.GLINT, enabled = soundFxEnabled)
             scope.launch {
-                delay(200L)
+                delay(KanaMotion.PAIR_MATCH_FLASH_MS)
                 val updated = matchedKeys + key + rItem.pairKey
                 matchedKeys = updated
                 flashingKey = null
@@ -107,7 +126,7 @@ internal fun PairMatchStage(
                 selectedRight = null
                 if (updated.size >= pairs.size && !completed) {
                     completed = true
-                    delay(140L)
+                    delay(KanaMotion.PAIR_COMPLETE_SETTLE_MS)
                     onCompletePairMatch(mistakes)
                 }
             }
@@ -118,14 +137,14 @@ internal fun PairMatchStage(
             foley.play(FoleySound.BUMP, enabled = soundFxEnabled)
             scope.launch {
                 if (!reduceMotion) {
-                    val px = with(density) { 10.dp.toPx() }
+                    val px = with(density) { KanaSpacing.smPlus.toPx() }
                     shakeOffset.snapTo(0f)
                     shakeOffset.animateTo(px, KanaSprings.interactive)
                     shakeOffset.animateTo(-px * 0.8f, KanaSprings.interactive)
                     shakeOffset.animateTo(px * 0.45f, KanaSprings.snappy)
                     shakeOffset.animateTo(0f, KanaSprings.snappy)
                 } else {
-                    delay(240L)
+                    delay(KanaMotion.PAIR_MISMATCH_HOLD_MS)
                 }
                 mismatchPair = null
                 selectedLeft = null
@@ -143,23 +162,27 @@ internal fun PairMatchStage(
 
     CardDealContainer(cardKey = question.id, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
                         PromptHeaderTag(label = question.promptLabel, isReask = question.isReask)
                         if (question.subPrompt.isNotBlank()) {
-                            Text(question.subPrompt, color = palette.inkSecondary, style = KanaType.footnote.copy(fontWeight = FontWeight.Normal))
+                            Text(
+                                text = question.subPrompt,
+                                color = palette.inkSecondary,
+                                style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
+                            )
                         }
                     }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.elevatedL2)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.xs),
                     ) {
                         Text(
                             text = "${matchedKeys.size.coerceAtMost(pairs.size)}/${pairs.size}",
@@ -171,7 +194,7 @@ internal fun PairMatchStage(
 
                 Spacer(modifier = Modifier.weight(0.25f))
 
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus)) {
                     for (rowIdx in pairs.indices) {
                         val leftItem = leftItems[rowIdx]
                         val rightItem = rightItems[rowIdx]
@@ -181,7 +204,7 @@ internal fun PairMatchStage(
                         val rightWrong = mismatchPair?.second == rowIdx
                         val busy = flashingKey != null || mismatchPair != null
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus)) {
                             PairMatchTile(
                                 label = leftItem.label,
                                 isJapanese = true,
@@ -230,8 +253,8 @@ internal fun PairMatchStage(
             InkSparkBurst(
                 triggerKey = sparkTrigger,
                 color = palette.matcha,
-                secondaryColor = palette.vermilion,
-                radius = 52.dp,
+                secondaryColor = palette.brandFill,
+                radius = KanaSpacing.hankoDefaultSize,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -253,81 +276,69 @@ private fun PairMatchTile(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
 
-    val tileAlpha by animateFloatAsState(if (isMatched) 0.16f else 1f, tween(220), label = "pairAlpha")
+    val tileAlpha by animateFloatAsState(
+        targetValue = if (isMatched) KanaAlphas.lessonStageDim else 1f,
+        animationSpec = tween(durationMillis = KanaMotion.PAIR_FADE_MS, easing = KanaMotion.standardDecelEasing),
+        label = "pairAlpha",
+    )
     val tileScale by animateFloatAsState(
-        targetValue = if (isMatched && !reduceMotion) 0.94f else if (isFlashingMatch && !reduceMotion) 1.03f else 1f,
+        targetValue = when {
+            isMatched && !reduceMotion -> KanaAlphas.pairScaleDone
+            isFlashingMatch && !reduceMotion -> KanaAlphas.pairScaleMatch
+            else -> 1f
+        },
         animationSpec = KanaSprings.snappy,
         label = "pairScale",
     )
-    val bgColor by animateColorAsState(
-        targetValue = when {
-            isFlashingMatch -> palette.ankiReviewGreenSoft
-            isMismatch -> palette.ankiLearnRedSoft
-            isSelected -> palette.vermilionSoft
-            isMatched -> palette.elevatedL2
-            else -> palette.studyPlate
-        },
-        animationSpec = tween(140),
-        label = "pairBg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isFlashingMatch -> palette.ankiReviewGreen
-            isMismatch -> palette.ankiLearnRed
-            isSelected -> palette.vermilion
-            else -> palette.studyPlateBorder
-        },
-        animationSpec = tween(140),
-        label = "pairBorder",
-    )
-    val inkColor = when {
-        isFlashingMatch -> palette.ankiReviewGreen
-        isMismatch -> palette.ankiLearnRed
-        isSelected -> palette.vermilion
-        isMatched -> palette.inkMuted
-        else -> palette.inkPrimary
+
+    val tone = when {
+        isFlashingMatch -> KanaButtonTone.GOOD_GREEN
+        isMismatch -> KanaButtonTone.AGAIN_CORAL
+        isSelected -> KanaButtonTone.BRAND_YUZU
+        isMatched -> KanaButtonTone.SURFACE_ELEVATED
+        else -> KanaButtonTone.SURFACE_NEUTRAL
     }
-    val shape = RoundedCornerShape(16.dp)
-    val fontSize = when {
-        isJapanese && label.length <= 2 -> 28.sp
-        isJapanese && label.length <= 5 -> 20.sp
-        isJapanese -> 16.sp
-        label.length <= 12 -> 16.sp
-        else -> 14.sp
+    val textStyle = when {
+        isJapanese && label.length <= 2 -> KanaStudyGlyphType.pair.copy(fontFamily = glyphFont)
+        isJapanese && label.length <= 5 -> KanaStudyGlyphType.cell.copy(fontFamily = glyphFont)
+        isJapanese -> KanaType.headline.copy(fontFamily = glyphFont)
+        label.length <= 12 -> KanaType.headline.copy(fontFamily = ZenKakuFamily)
+        else -> KanaType.footnote.copy(fontFamily = ZenKakuFamily, fontWeight = FontWeight.Bold)
     }
 
-    Box(
-        modifier = modifier
-            .heightIn(min = 64.dp)
-            .graphicsLayer { translationX = shakePx; alpha = tileAlpha; scaleX = tileScale; scaleY = tileScale }
-            .iosPressScale(pressed = pressed && enabled, reduceMotion = reduceMotion)
-            .clip(shape)
-            .background(bgColor)
-            .border(if (isSelected || isFlashingMatch || isMismatch) 1.5.dp else 0.5.dp, borderColor, shape)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    TactileOptionKeycap(
+        onClick = onClick,
+        colors = palette.tactileColors(tone),
+        enabled = enabled,
+        cornerRadius = KanaRadii.keycap,
+        lipDepth = KanaSpacing.bevelLipKeycap,
+        minHeight = KanaSpacing.textKeycapMinHeight,
+        contentPadding = PaddingValues(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
+        modifier = modifier.graphicsLayer {
+            translationX = shakePx
+            alpha = tileAlpha
+            scaleX = tileScale
+            scaleY = tileScale
+        },
+    ) { fg ->
         if (isFlashingMatch || isMatched) {
             Icon(
                 imageVector = KanaIcons.Check,
                 contentDescription = "Matched pair",
-                tint = if (isFlashingMatch) palette.ankiReviewGreen else palette.inkMuted,
-                modifier = Modifier.align(Alignment.TopEnd).size(14.dp),
+                tint = fg,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(KanaSpacing.iconSm),
             )
         }
         Text(
             text = label,
-            color = inkColor,
-            fontFamily = if (isJapanese) glyphFont else ZenKakuFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = fontSize,
-            lineHeight = (fontSize.value * 1.2f).sp,
-            maxLines = 2,
+            color = fg,
+            style = textStyle,
+            maxLines = if (isAx) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )

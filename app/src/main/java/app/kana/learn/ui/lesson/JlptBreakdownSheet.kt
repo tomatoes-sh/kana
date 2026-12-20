@@ -4,7 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,18 +29,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.ExerciseKind
 import app.kana.learn.model.LessonQuestion
 import app.kana.learn.model.LessonSessionState
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.IosSheetGrabber
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelTextButton
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.iosPressScale
-import app.kana.learn.ui.theme.*
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaStudyGlyphType
+import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalHandwritingFont
+import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.studyGlyphFontFamily
 
 internal fun isJlptBreakdownKind(kind: ExerciseKind): Boolean = kind in setOf(
     ExerciseKind.JLPT_KANJI_MEANING,
@@ -44,8 +64,8 @@ internal fun isJlptBreakdownKind(kind: ExerciseKind): Boolean = kind in setOf(
 )
 
 /**
- * Dedicated structured JLPT Vocab/Kanji/Grammar/Reading breakdown sheet shown on BOTH
- * misses ("Not quite") and right answers ("Spot on"). Never renders LookalikeStrokeCanvas.
+ * Structured JLPT Vocab/Kanji/Grammar/Reading breakdown sheet shown on misses and right answers.
+ * Uses exact concentric inner radii and never renders LookalikeStrokeCanvas.
  */
 @Composable
 internal fun JlptBreakdownSheet(
@@ -58,10 +78,12 @@ internal fun JlptBreakdownSheet(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = rememberEffectiveReduceMotion()
     val glyphFont = studyGlyphFontFamily(LocalHandwritingFont.current)
     val accent = if (isCorrect) palette.matcha else palette.ankiLearnRed
     val accentSoft = if (isCorrect) palette.ankiReviewGreenSoft else palette.ankiLearnRedSoft
     val verdict = if (isCorrect) "Spot on" else "Not quite"
+    val innerRadius = KanaRadii.concentric(KanaRadii.sheet, KanaSpacing.lg)
 
     val targetWord = question.targetWord.ifBlank { question.explainJp.ifBlank { question.heroGlyph } }
     val targetReading = question.targetReading.ifBlank { question.explainReading }
@@ -94,52 +116,69 @@ internal fun JlptBreakdownSheet(
         !targetMeaning.trim().equals(targetWord.trim(), ignoreCase = true)
 
     Box(
-        modifier = modifier.fillMaxSize().background(Color(0xAD000000)),
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.reduceMotionDarkenTarget.copy(alpha = KanaAlphas.modalScrim)),
         contentAlignment = Alignment.BottomCenter,
     ) {
         StudyPlate(
             elevated = false,
-            cornerRadius = 24.dp,
+            cornerRadius = KanaRadii.sheet,
             borderColor = Color.Transparent,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(KanaSpacing.lg),
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(KanaSpacing.smPlus),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(KanaSpacing.md),
             ) {
-                IosSheetGrabber(verticalPadding = 6.dp)
+                IosSheetGrabber(verticalPadding = KanaSpacing.xs)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
+                    ) {
                         Box(
-                            modifier = Modifier.size(34.dp).clip(CircleShape).background(accentSoft),
+                            modifier = Modifier.size(KanaSpacing.emblemInlineSize).clip(CircleShape).background(accentSoft),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(if (isCorrect) KanaIcons.Check else KanaIcons.Close, verdict, tint = accent, modifier = Modifier.size(18.dp))
+                            Icon(
+                                imageVector = if (isCorrect) KanaIcons.Check else KanaIcons.Close,
+                                contentDescription = verdict,
+                                tint = accent,
+                                modifier = Modifier.size(KanaSpacing.closeGlyphSize),
+                            )
                         }
-                        Text(verdict, color = accent, style = KanaType.title3.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Black))
+                        Text(
+                            text = verdict,
+                            color = accent,
+                            style = KanaType.title2.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Black),
+                            modifier = Modifier.semantics { heading() },
+                        )
                     }
                     question.audioKey?.takeIf { it.isNotBlank() }?.let { wordAudio ->
                         val intSrc = remember { MutableInteractionSource() }
                         val pressed by intSrc.collectIsPressedAsState()
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .iosPressScale(pressed = pressed)
+                                .size(KanaSpacing.minTouchTarget)
+                                .iosPressScale(pressed = pressed, reduceMotion = reduceMotion)
                                 .clip(CircleShape)
                                 .background(palette.elevatedL2)
-                                .clickable(interactionSource = intSrc, indication = null, role = Role.Button) { onPlayAudio(wordAudio, slowMode) },
+                                .clickable(interactionSource = intSrc, indication = null, role = Role.Button) {
+                                    onPlayAudio(wordAudio, slowMode)
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(KanaIcons.Speaker, "Play word audio", tint = palette.inkPrimary, modifier = Modifier.size(20.dp))
+                            Icon(KanaIcons.Speaker, "Play word audio", tint = palette.inkPrimary, modifier = Modifier.size(KanaSpacing.inlineIconSize))
                         }
                     }
                 }
@@ -148,11 +187,11 @@ internal fun JlptBreakdownSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(innerRadius))
                             .background(palette.ankiLearnRedSoft)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                     ) {
                         Text("You picked:", color = palette.ankiLearnRed, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold))
                         Text(pickedLabel, color = palette.inkPrimary, style = KanaType.footnote)
@@ -162,16 +201,16 @@ internal fun JlptBreakdownSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(innerRadius))
                         .background(palette.elevatedL2)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                 ) {
                     if (targetWord.isNotBlank()) {
                         FuriganaText(
                             raw = targetRuby,
                             showFurigana = true,
-                            fontSize = if (targetWord.length <= 2) 34.sp else 24.sp,
+                            fontSize = if (targetWord.length <= 2) KanaStudyGlyphType.tile.fontSize else KanaStudyGlyphType.sentencePrompt.fontSize,
                             fontFamily = glyphFont,
                             fontWeight = FontWeight.Bold,
                             color = palette.inkPrimary,
@@ -184,7 +223,7 @@ internal fun JlptBreakdownSheet(
                         Text(targetMeaning, color = palette.inkPrimary, style = KanaType.headline)
                     }
                     if (nuanceNote.isNotBlank()) {
-                        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                        HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
                         Text(nuanceNote, color = palette.inkSecondary, style = KanaType.subhead)
                     }
                 }
@@ -196,19 +235,24 @@ internal fun JlptBreakdownSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(innerRadius))
                             .background(palette.elevatedL2)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                                 Text("Example sentence", color = palette.ankiReviewGreen, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold))
-                                FuriganaText(raw = exampleRuby, showFurigana = true, fontSize = 17.sp, color = palette.inkPrimary)
+                                FuriganaText(
+                                    raw = exampleRuby,
+                                    showFurigana = true,
+                                    fontSize = KanaStudyGlyphType.rubyInline.fontSize,
+                                    color = palette.inkPrimary,
+                                )
                                 if (exampleReading.isNotBlank() && !exampleRuby.contains("[") && exampleReading != exampleJp) {
                                     Text(exampleReading, color = palette.inkMuted, style = KanaType.footnote.copy(fontWeight = FontWeight.Normal))
                                 }
@@ -216,14 +260,16 @@ internal fun JlptBreakdownSheet(
                             if (!sentenceAudio.isNullOrBlank()) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .iosPressScale(pressed = playPressed)
+                                        .size(KanaSpacing.minTouchTarget)
+                                        .iosPressScale(pressed = playPressed, reduceMotion = reduceMotion)
                                         .clip(CircleShape)
-                                        .background(palette.vermilionSoft)
-                                        .clickable(interactionSource = playInt, indication = null, role = Role.Button) { onPlayAudio(sentenceAudio, slowMode) },
+                                        .background(palette.brandSoft)
+                                        .clickable(interactionSource = playInt, indication = null, role = Role.Button) {
+                                            onPlayAudio(sentenceAudio, slowMode)
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(KanaIcons.Speaker, "Play sentence audio", tint = palette.vermilion, modifier = Modifier.size(20.dp))
+                                    Icon(KanaIcons.Speaker, "Play sentence audio", tint = palette.brandInk, modifier = Modifier.size(KanaSpacing.inlineIconSize))
                                 }
                             }
                         }
@@ -233,20 +279,13 @@ internal fun JlptBreakdownSheet(
                     }
                 }
 
-                val ctaInt = remember { MutableInteractionSource() }
-                val ctaPressed by ctaInt.collectIsPressedAsState()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .iosPressScale(pressed = ctaPressed)
-                        .clip(CircleShape)
-                        .background(if (isCorrect) palette.matcha else palette.vermilion)
-                        .clickable(interactionSource = ctaInt, indication = null, role = Role.Button, onClick = onContinue),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Continue", color = Color.White, style = KanaType.headline)
-                }
+                TactileBevelTextButton(
+                    text = "Continue",
+                    onClick = onContinue,
+                    tone = if (isCorrect) KanaButtonTone.GOOD_GREEN else KanaButtonTone.BRAND_YUZU,
+                    cornerRadius = innerRadius,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

@@ -1,6 +1,7 @@
 package app.kana.learn.data
 
 import android.content.Context
+import app.kana.learn.model.CompanionId
 import app.kana.learn.model.CompanionProfile
 import app.kana.learn.model.ConfusionCluster
 import app.kana.learn.model.CoreCard
@@ -111,6 +112,11 @@ class CurriculumRepository(
     val passageById: Map<String, JlptReadingPassage> = jlptBundle.passages.associateBy { it.id }
     val coreCardById: Map<String, CoreCard> = coreCards.associateBy { it.id }
     val companionById: Map<String, CompanionProfile> = companions.associateBy { it.id }
+
+    fun resolveCompanion(idOrLegacy: String?): CompanionProfile {
+        val canonicalId = CompanionId.fromId(idOrLegacy).id
+        return companionById[canonicalId] ?: companions.first()
+    }
 
     val coreVocabByLevel: Map<String, List<JlptVocabWord>> by lazy {
         trackCoreRanges.mapValues { (level, range) ->

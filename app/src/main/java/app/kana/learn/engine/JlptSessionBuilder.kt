@@ -299,7 +299,7 @@ object JlptSessionBuilder {
         rng: Random = Random.Default,
     ): LessonSessionState {
         val grammar = repo.grammarById[grammarId]
-            ?: return LessonSessionState(LessonMode.GRAMMAR_DRILL, "Grammar Drill", "Pattern not found")
+            ?: return LessonSessionState(LessonMode.GRAMMAR_DRILL, "Grammar drill", "Pattern not found")
         val peers = AntiSerialShuffler.fisherYates(
             repo.grammarByLevel[grammar.level].orEmpty().filter { it.id != grammar.id },
             rng,

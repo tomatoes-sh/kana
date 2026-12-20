@@ -22,8 +22,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -43,7 +43,7 @@ fun FlipCard3D(
     onClick: (() -> Unit)? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current.density
 
     val clickMod = if (onClick != null) {

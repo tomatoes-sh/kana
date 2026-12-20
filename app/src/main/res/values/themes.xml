@@ -12,6 +12,6 @@
         <item name="postSplashScreenTheme">@style/Theme.Kana</item>
     </style>
 
-    <color name="washi_bg">#FAF6F0</color>
-    <color name="launcher_bg">#F7ECE0</color>
+    <color name="washi_bg">#FAF9F6</color>
+    <color name="launcher_bg">#FFB800</color>
 </resources>

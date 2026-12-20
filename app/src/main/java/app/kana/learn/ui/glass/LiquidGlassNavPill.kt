@@ -44,24 +44,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.NavTab
 import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
+import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceTransparency
-import app.kana.learn.ui.theme.ZenMaruFamily
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Global iOS-26 bottom navigation chrome:
- * 4-tab Liquid Glass capsule (Today, Path, Review, Library) with a spring-sliding tonal active pill
- * (stiffness = 420f, dampingRatio = 0.78f + subtle velocity stretch, zero pink/neon double-ring)
- * paired with a detached 48dp circular Search Liquid Glass button (10dp gap) over a soft canvas apron.
+ * Global iOS-26 Liquid Glass floating bottom dock:
+ * 4-tab capsule (Today, Path, Review, Library) with Outlined -> Filled optical icon morph,
+ * Sunny Yuzu brand active tint, spring-sliding tonal pill, and detached 48dp Search orb.
  */
 @Composable
 fun LiquidGlassNavPill(
@@ -73,7 +72,11 @@ fun LiquidGlassNavPill(
     showSearchButton: Boolean = true,
 ) {
     val density = LocalDensity.current
-    val navHeight = if (density.fontScale >= 1.25f) 72.dp else 60.dp
+    val navHeight = if (density.fontScale >= KanaAlphas.accessibilityFontScaleThreshold) {
+        KanaSpacing.navBarHeightAx
+    } else {
+        KanaSpacing.navBarHeight
+    }
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -81,7 +84,7 @@ fun LiquidGlassNavPill(
     ) {
         ScrollEdgeFadeApron(
             edge = ScrollEdge.Bottom,
-            height = navHeight + 38.dp,
+            height = navHeight + KanaSpacing.navScrollApronExtra,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -89,10 +92,10 @@ fun LiquidGlassNavPill(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 10.dp),
+                .padding(horizontal = KanaSpacing.lg)
+                .padding(top = KanaSpacing.md, bottom = KanaSpacing.smPlus),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
         ) {
             LiquidGlassTabCapsule(
                 activeTab = activeTab,
@@ -119,9 +122,6 @@ fun LiquidGlassNavPill(
     }
 }
 
-/**
- * Shared 4-tab Liquid Glass capsule (Today, Path, Review, Library) with spring-sliding active pill.
- */
 @Composable
 internal fun LiquidGlassTabCapsule(
     activeTab: NavTab,
@@ -131,7 +131,7 @@ internal fun LiquidGlassTabCapsule(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val reduceTransparency = LocalReduceTransparency.current
     val density = LocalDensity.current
     val tabs = NavTab.entries
@@ -157,7 +157,7 @@ internal fun LiquidGlassTabCapsule(
     }
 
     val navCorner = navHeight * 0.5f
-    val pillCorner = (navHeight - 10.dp) * 0.5f
+    val pillCorner = (navHeight - KanaSpacing.smPlus) * 0.5f
     val blockerInteraction = remember { MutableInteractionSource() }
 
     LiquidGlassSurface(
@@ -165,11 +165,11 @@ internal fun LiquidGlassTabCapsule(
             .height(navHeight)
             .clickable(interactionSource = blockerInteraction, indication = null, onClick = {}),
         cornerRadius = navCorner,
-        bezelWidthDp = 12.dp,
+        bezelWidthDp = KanaSpacing.md,
         refractStrength = 0.45f,
         dispersion = 0f,
-        elevation = 8.dp,
-        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 5.dp),
+        elevation = KanaSpacing.sm,
+        contentPadding = PaddingValues(horizontal = KanaSpacing.navInsetPad, vertical = KanaSpacing.navInsetPad),
     ) {
         Box(
             modifier = Modifier
@@ -184,11 +184,9 @@ internal fun LiquidGlassTabCapsule(
                 val pillLeftPx = (centerX - pillW * 0.5f).coerceIn(0f, (trackWidthPx - pillW).coerceAtLeast(0f))
                 val pillWidthDp = with(density) { pillW.toDp() }
 
-                // Clean tonal active indicator (zero neon/pink double-ring)
                 val activePillColor = when {
                     reduceMotion || reduceTransparency -> if (palette.isDark) palette.elevatedL3 else palette.canvasAlt
-                    palette.isDark -> Color.White.copy(alpha = 0.13f)
-                    else -> Color(0xFF111114).copy(alpha = 0.065f)
+                    else -> palette.navPillActiveTint
                 }
 
                 Box(
@@ -209,19 +207,19 @@ internal fun LiquidGlassTabCapsule(
                     val isSelected = tab == activeTab
                     val displayLabel = if (tab == NavTab.HOME) "Today" else tab.label
                     val icon = when (tab) {
-                        NavTab.HOME -> KanaIcons.Home
-                        NavTab.PATH -> KanaIcons.Path
-                        NavTab.REVIEW -> KanaIcons.Review
-                        NavTab.LIBRARY -> KanaIcons.Library
+                        NavTab.HOME -> if (isSelected) KanaIcons.HomeFilled else KanaIcons.Home
+                        NavTab.PATH -> if (isSelected) KanaIcons.PathFilled else KanaIcons.Path
+                        NavTab.REVIEW -> if (isSelected) KanaIcons.ReviewFilled else KanaIcons.Review
+                        NavTab.LIBRARY -> if (isSelected) KanaIcons.LibraryFilled else KanaIcons.Library
                     }
-                    val tint = if (isSelected) palette.vermilion else palette.inkSecondary
+                    val tint = if (isSelected) palette.brandInk else palette.inkSecondary
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .defaultMinSize(minWidth = KanaSpacing.minTouchTarget, minHeight = KanaSpacing.minTouchTarget)
                             .fillMaxHeight()
                             .iosPressScale(pressed = pressed, reduceMotion = reduceMotion)
                             .clip(RoundedCornerShape(pillCorner))
@@ -235,35 +233,33 @@ internal fun LiquidGlassTabCapsule(
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
+                            modifier = Modifier.padding(horizontal = KanaSpacing.xxs),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(
-                                modifier = Modifier.padding(top = 1.dp),
-                                contentAlignment = Alignment.TopEnd,
-                            ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = displayLabel,
                                     tint = tint,
-                                    modifier = Modifier.size(21.dp),
+                                    modifier = Modifier.size(KanaSpacing.iconNav),
                                 )
                                 if (tab == NavTab.REVIEW && reviewBadgeCount > 0) {
                                     Box(
                                         modifier = Modifier
-                                            .offset(x = 5.dp, y = (-1).dp)
-                                            .size(7.dp)
+                                            .offset(x = KanaSpacing.xs, y = -KanaSpacing.xxs)
+                                            .size(KanaSpacing.dotBadgeSize)
                                             .clip(CircleShape)
-                                            .background(palette.vermilion),
+                                            .background(palette.brandFill),
                                     )
                                 }
                             }
                             Text(
                                 text = displayLabel,
                                 color = tint,
-                                fontFamily = ZenMaruFamily,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                style = KanaType.caption1.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -276,7 +272,7 @@ internal fun LiquidGlassTabCapsule(
 }
 
 /**
- * Detached 48dp circular Liquid Glass action button (Search / Close X) with 120fps press spring.
+ * Detached 48dp circular Liquid Glass action button (Search / Close X).
  */
 @Composable
 internal fun DetachedGlassCircleButton(
@@ -284,10 +280,10 @@ internal fun DetachedGlassCircleButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
+    size: Dp = KanaSpacing.minTouchTarget,
     iconTint: Color = KanaThemeTokens.palette.inkPrimary,
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 
@@ -302,17 +298,17 @@ internal fun DetachedGlassCircleButton(
                 onClick = onClick,
             ),
         cornerRadius = size * 0.5f,
-        bezelWidthDp = 10.dp,
+        bezelWidthDp = KanaSpacing.smPlus,
         refractStrength = 0.45f,
         dispersion = 0f,
         pressBoost = if (pressed) 0.7f else 0f,
-        elevation = 8.dp,
+        elevation = KanaSpacing.sm,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = iconTint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(KanaSpacing.inlineIconSize),
         )
     }
 }

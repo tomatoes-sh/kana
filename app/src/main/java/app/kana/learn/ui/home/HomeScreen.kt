@@ -30,19 +30,23 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import app.kana.learn.engine.DailyFocusPlan
+import app.kana.learn.engine.FocusAction
 import app.kana.learn.model.AppUiState
 import app.kana.learn.model.HomeUnitPreviewItem
 import app.kana.learn.model.StudyTrack
-import app.kana.learn.ui.components.DarumaEyeCanvas
 import app.kana.learn.ui.glass.LiquidGlassHeaderPill
 import app.kana.learn.ui.glass.ScrollEdge
 import app.kana.learn.ui.glass.ScrollEdgeFadeApron
+import app.kana.learn.ui.icons.CandyEmblem
+import app.kana.learn.ui.icons.CandyEmblemKind
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.RollingNumberText
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.LocalReduceMotion
 import java.util.Calendar
 
 data class HomeTodayUnitUi(
@@ -73,52 +77,59 @@ fun HomeScreen(
     onOpenCoreDeck: () -> Unit = onOpenReview,
     onTickHaptic: (() -> Unit)? = null,
     hourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+    focusPlan: DailyFocusPlan? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current
     val scrollState = rememberScrollState()
     val activeTrack = StudyTrack.fromCode(state.settings.activeTrack)
     val trackShortLabel = if (activeTrack == StudyTrack.KANA) "Kana" else activeTrack.code
-    val trackEyes = state.settings.darumaEyesByTrack[activeTrack.code]
-        ?: if (todayUnit.totalUnitsInTrack > 0 && todayUnit.completedUnitsInTrack >= todayUnit.totalUnitsInTrack) 2 else 1
 
-    val collapseThresholdPx = with(density) { 44.dp.toPx() }
+    val collapseThresholdPx = with(density) { KanaSpacing.emblemTileSize.toPx() }
     val collapseFraction by remember(scrollState, collapseThresholdPx) {
         derivedStateOf { (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f) }
     }
     val inlineAlpha = ((collapseFraction - 0.35f) / 0.65f).coerceIn(0f, 1f)
     val largeAlpha = (1f - collapseFraction * 1.15f).coerceIn(0f, 1f)
+    val inlineLiftPx = with(density) { KanaSpacing.navInsetPad.toPx() }
+
+    val onPrimaryFocusClick: () -> Unit = {
+        when (focusPlan?.action) {
+            FocusAction.REVIEW_FIRST -> onOpenReview()
+            FocusAction.TAME_LEECH -> onStartLeechDrill()
+            else -> onStartTodayUnit(todayUnit.unitId)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Content scrolls edge-to-edge under floating top chrome with zero layout feedback jitter
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(top = 60.dp, bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = KanaSpacing.lg)
+                .padding(top = KanaSpacing.topHeaderClearance, bottom = KanaSpacing.navBottomClearance),
+            verticalArrangement = Arrangement.spacedBy(KanaSpacing.md),
         ) {
             Text(
                 text = "Today",
                 color = palette.inkPrimary,
                 style = KanaType.largeTitle,
                 modifier = Modifier
-                    .padding(top = 2.dp, bottom = 2.dp)
+                    .padding(vertical = KanaSpacing.xxs)
                     .graphicsLayer { alpha = largeAlpha }
                     .semantics { heading() },
             )
 
             TodayUnitCard(
                 todayUnit = todayUnit,
-                activeTrack = activeTrack,
-                activeCompanion = state.settings.activeCompanion,
+                activeCompanion = focusPlan?.speakerId ?: state.settings.activeCompanion,
                 hourOfDay = hourOfDay,
+                focusPlan = focusPlan,
                 onPlayAudio = onPlayAudio,
-                onStartUnit = { onStartTodayUnit(todayUnit.unitId) },
+                onPrimaryAction = onPrimaryFocusClick,
                 onTickHaptic = onTickHaptic,
             )
 
@@ -137,7 +148,7 @@ fun HomeScreen(
             )
         }
 
-        // Pinned top bar strictly below statusBarsPadding() over ScrollEdgeFadeApron(Top)
+        // Floating top bar below statusBarsPadding() over top scroll-edge apron
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,7 +156,7 @@ fun HomeScreen(
         ) {
             ScrollEdgeFadeApron(
                 edge = ScrollEdge.Top,
-                height = 116.dp,
+                height = KanaSpacing.topScrollApron,
                 modifier = Modifier.graphicsLayer { alpha = collapseFraction },
             )
             Column(
@@ -156,25 +167,25 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp)
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .defaultMinSize(minHeight = KanaSpacing.topHeaderBarHeight)
+                        .padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.xs),
                 ) {
                     LiquidGlassHeaderPill(
                         onClick = onOpenTrackSwitcher,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
                         Text(
                             text = trackShortLabel,
                             color = palette.inkPrimary,
-                            style = KanaType.subhead.copy(fontWeight = FontWeight.Bold),
+                            style = KanaType.headline,
                             maxLines = 1,
                         )
                         Icon(
                             imageVector = KanaIcons.ChevronDown,
                             contentDescription = "Switch study track",
                             tint = palette.inkSecondary,
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(KanaSpacing.iconSm),
                         )
                     }
 
@@ -189,9 +200,7 @@ fun HomeScreen(
                                 .align(Alignment.Center)
                                 .graphicsLayer {
                                     alpha = inlineAlpha
-                                    if (!reduceMotion) {
-                                        translationY = (1f - inlineAlpha) * with(density) { 5.dp.toPx() }
-                                    }
+                                    if (!reduceMotion) translationY = (1f - inlineAlpha) * inlineLiftPx
                                 }
                                 .semantics { heading() },
                         )
@@ -200,39 +209,36 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier.align(Alignment.CenterEnd),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                     ) {
                         LiquidGlassHeaderPill(
                             onClick = onOpenCapsules,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = KanaSpacing.md, vertical = KanaSpacing.sm),
                         ) {
-                            Icon(
-                                imageVector = KanaIcons.Flame,
+                            CandyEmblem(
+                                kind = CandyEmblemKind.FLAME,
+                                size = KanaSpacing.inlineIconSize,
                                 contentDescription = "Study streak and keepsakes",
-                                tint = if (state.settings.streakDays > 0) palette.vermilion else palette.inkSecondary,
-                                modifier = Modifier.size(17.dp),
                             )
                             RollingNumberText(
                                 value = state.settings.streakDays,
                                 color = palette.inkPrimary,
-                                style = KanaType.footnote,
+                                style = KanaType.footnote.copy(fontWeight = FontWeight.Bold),
                             )
-                            Icon(
-                                imageVector = KanaIcons.Capsule,
-                                contentDescription = null,
-                                tint = palette.inkSecondary,
-                                modifier = Modifier.size(15.dp),
+                            CandyEmblem(
+                                kind = CandyEmblemKind.CHEST,
+                                size = KanaSpacing.iconSm,
                             )
                         }
                         LiquidGlassHeaderPill(
                             onClick = onOpenSettings,
-                            contentPadding = PaddingValues(0.dp),
+                            contentPadding = PaddingValues(KanaSpacing.none),
                         ) {
                             Icon(
                                 imageVector = KanaIcons.Settings,
                                 contentDescription = "Open settings",
                                 tint = palette.inkPrimary,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(KanaSpacing.inlineIconSize),
                             )
                         }
                     }
@@ -240,11 +246,11 @@ fun HomeScreen(
 
                 if (inlineAlpha > 0.2f) {
                     HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = palette.divider.copy(alpha = inlineAlpha * 0.7f),
+                        thickness = KanaSpacing.hairline,
+                        color = palette.divider.copy(alpha = inlineAlpha * KanaAlphas.dividerScrollFactor),
                     )
                 } else {
-                    Spacer(modifier = Modifier.height(0.5.dp))
+                    Spacer(modifier = Modifier.height(KanaSpacing.hairline))
                 }
             }
         }

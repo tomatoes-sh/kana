@@ -27,7 +27,7 @@ class AntiSerialAndDistractorTest {
         assertEquals(192, repo.vocabById.size)
         assertEquals(16, repo.passageById.size)
         assertEquals(5999, repo.coreCards.size)
-        assertEquals(4, repo.companionById.size)
+        assertEquals(5, repo.companionById.size)
     }
 
     @Test

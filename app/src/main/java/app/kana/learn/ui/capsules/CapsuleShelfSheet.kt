@@ -4,32 +4,53 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.model.StudyTrack
 import app.kana.learn.ui.components.IosSheetGrabber
 import app.kana.learn.ui.components.KanaAssetImage
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelButton
 import app.kana.learn.ui.icons.KanaIcons
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.tabular
@@ -95,15 +116,22 @@ internal fun CapsuleShelfContent(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .padding(horizontal = KanaSpacing.lg)
+                .padding(bottom = KanaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(KanaSpacing.xl),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                 IosSheetGrabber()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Keepsakes & Daruma", color = palette.inkPrimary, style = KanaType.title2)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = KanaSpacing.smPlus),
+                        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
+                    ) {
+                        Text("Keepsakes & Daruma", color = palette.inkPrimary, style = KanaType.title2, modifier = Modifier.semantics { heading() })
                         Text(
                             text = "${unlockedBadgeIds.size} of ${KanaAssets.BADGES.size} stamps · ${unlockedStickers.size} of ${KanaAssets.CHAPTER_STICKERS.size} stickers",
                             color = palette.inkSecondary,
@@ -112,34 +140,46 @@ internal fun CapsuleShelfContent(
                     }
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(KanaSpacing.minTouchTarget)
                             .iosPressScale(pressed = closePressed)
                             .clip(CircleShape)
                             .background(palette.studyPlate)
                             .clickable(interactionSource = closeInt, indication = null, role = Role.Button, onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(KanaIcons.Close, contentDescription = "Close keepsakes shelf", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = KanaIcons.Close,
+                            contentDescription = "Close keepsakes shelf",
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(KanaSpacing.closeGlyphSize),
+                        )
                     }
                 }
             }
 
-            // 1. Matte sumi-ink Goal Daruma shelf across all 5 study tracks
             GoalDarumaGallerySection(
                 activeTrack = activeTrack,
                 completedUnitCount = completedUnitCount,
                 darumaEyesByTrack = darumaEyesByTrack,
             )
 
-            // 2. All 12 flat 2D marker keepsake stamps + live inspector plate
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KanaSpacing.lg),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Milestone keepsakes", color = palette.inkSecondary, style = KanaType.footnote, modifier = Modifier.semantics { heading() })
-                    Text("${unlockedBadgeIds.size} / ${KanaAssets.BADGES.size}", color = palette.inkMuted, style = KanaType.footnote.tabular())
+                    Text(
+                        text = "Milestone keepsakes",
+                        color = palette.inkSecondary,
+                        style = KanaType.footnote,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = "${unlockedBadgeIds.size} / ${KanaAssets.BADGES.size}",
+                        color = palette.inkMuted,
+                        style = KanaType.footnote.tabular(),
+                    )
                 }
 
                 SelectedBadgeInspectionPlate(
@@ -147,9 +187,12 @@ internal fun CapsuleShelfContent(
                     unlocked = selectedBadge.id in unlockedBadgeIds,
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus)) {
                     KanaAssets.BADGES.chunked(3).forEach { rowBadges ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
+                        ) {
                             rowBadges.forEach { badge ->
                                 BadgeCapsuleSlot(
                                     badge = badge,
@@ -164,34 +207,30 @@ internal fun CapsuleShelfContent(
                 }
             }
 
-            // 3. All 16 die-cut chapter stickers (vibrant risograph color unlocked vs muted pencil outline locked)
             ChapterStickerShelfGrid(unlockedStickers = unlockedStickers)
         }
 
         val shareText = remember(activeTrack, streakDays, completedUnitCount, unlockedBadgeIds, unlockedStickers) {
             buildShareableProgressText(activeTrack, streakDays, completedUnitCount, unlockedBadgeIds.size, unlockedStickers.size)
         }
-        val shareInt = remember { MutableInteractionSource() }
-        val sharePressed by shareInt.collectIsPressedAsState()
 
         Column(modifier = Modifier.fillMaxWidth().background(palette.canvas).navigationBarsPadding()) {
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .iosPressScale(pressed = sharePressed)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.vermilion)
-                        .clickable(interactionSource = shareInt, indication = null, role = Role.Button) {
-                            if (onShareProgress != null) onShareProgress(shareText) else launchShareProgressIntent(context, shareText)
-                        },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(KanaIcons.Share, contentDescription = "Share progress card", tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text("Share progress card", color = Color.White, style = KanaType.headline)
+            HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = KanaSpacing.lg, vertical = KanaSpacing.md)) {
+                TactileBevelButton(
+                    onClick = {
+                        if (onShareProgress != null) onShareProgress(shareText) else launchShareProgressIntent(context, shareText)
+                    },
+                    tone = KanaButtonTone.BRAND_YUZU,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { fg ->
+                    Icon(
+                        imageVector = KanaIcons.Share,
+                        contentDescription = "Share progress card",
+                        tint = fg,
+                        modifier = Modifier.size(KanaSpacing.closeGlyphSize),
+                    )
+                    Text("Share progress card", color = fg, style = KanaType.headline)
                 }
             }
         }
@@ -201,32 +240,66 @@ internal fun CapsuleShelfContent(
 @Composable
 private fun SelectedBadgeInspectionPlate(badge: KanaAssets.BadgeSpec, unlocked: Boolean) {
     val palette = KanaThemeTokens.palette
-    StudyPlate(elevated = false, cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
+    StudyPlate(
+        elevated = false,
+        cornerRadius = KanaRadii.card,
+        contentPadding = PaddingValues(KanaSpacing.md),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
+        ) {
             Box(
-                modifier = Modifier.size(60.dp).clip(CircleShape).background(if (unlocked) palette.amberSoft else palette.canvasAlt),
+                modifier = Modifier
+                    .size(KanaSpacing.badgeHeroWell)
+                    .clip(CircleShape)
+                    .background(if (unlocked) palette.brandSoft else palette.canvasAlt),
                 contentAlignment = Alignment.Center,
             ) {
                 KanaAssetImage(
                     drawableName = badge.drawableName,
                     contentDescription = badge.title,
                     contentScale = ContentScale.Fit,
-                    cornerRadius = 14.dp,
+                    cornerRadius = KanaRadii.control,
                     lockedSilhouette = !unlocked,
                     fallbackLabel = badge.title.take(2),
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(KanaSpacing.minTouchTarget),
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(badge.title, color = palette.inkPrimary, style = KanaType.headline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
+                ) {
+                    Text(
+                        text = badge.title,
+                        color = palette.inkPrimary,
+                        style = KanaType.headline,
+                        maxLines = if (isAx) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                     Row(
-                        modifier = Modifier.clip(CircleShape).background(if (unlocked) palette.ankiReviewGreenSoft else palette.canvasAlt).padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (unlocked) palette.ankiReviewGreenSoft else palette.canvasAlt)
+                            .padding(horizontal = KanaSpacing.sm, vertical = KanaSpacing.xxs),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                     ) {
-                        Icon(if (unlocked) KanaIcons.Check else KanaIcons.Lock, contentDescription = null, tint = if (unlocked) palette.ankiReviewGreen else palette.inkMuted, modifier = Modifier.size(12.dp))
-                        Text(if (unlocked) "Unlocked" else "Locked", color = if (unlocked) palette.ankiReviewGreen else palette.inkSecondary, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold))
+                        Icon(
+                            imageVector = if (unlocked) KanaIcons.Check else KanaIcons.Lock,
+                            contentDescription = null,
+                            tint = if (unlocked) palette.ankiReviewGreen else palette.inkMuted,
+                            modifier = Modifier.size(KanaSpacing.md),
+                        )
+                        Text(
+                            text = if (unlocked) "Earned" else "Locked",
+                            color = if (unlocked) palette.ankiReviewGreen else palette.inkSecondary,
+                            style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
+                        )
                     }
                 }
                 Text(badge.requirement, color = palette.inkSecondary, style = KanaType.subhead)

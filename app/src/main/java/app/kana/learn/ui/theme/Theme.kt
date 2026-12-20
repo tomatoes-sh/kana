@@ -42,13 +42,43 @@ data class KanaPalette(
     val glassHighlight: Color,
     val wakeUnlit: Color,
     val divider: Color,
-    val elevatedL3: Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE7E2D8),
-    val ankiNewBlue: Color = if (isDark) Color(0xFF0A84FF) else Color(0xFF007AFF),
+    val elevatedL3: Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE4DFD6),
+    val ankiNewBlue: Color = if (isDark) Color(0xFF5AC8FA) else Color(0xFF005BB8),
     val ankiNewBlueSoft: Color = if (isDark) Color(0xFF122742) else Color(0xFFE6F1FF),
-    val ankiLearnRed: Color = if (isDark) Color(0xFFFF453A) else Color(0xFFD72B1F),
-    val ankiLearnRedSoft: Color = if (isDark) Color(0xFF3A1816) else Color(0xFFFCE9E7),
-    val ankiReviewGreen: Color = if (isDark) Color(0xFF30D158) else Color(0xFF248A3D),
+    val ankiLearnRed: Color = if (isDark) Color(0xFFFF8A80) else Color(0xFFC40014),
+    val ankiLearnRedSoft: Color = if (isDark) Color(0xFF321516) else Color(0xFFFCE9E7),
+    val ankiReviewGreen: Color = if (isDark) Color(0xFF34D399) else Color(0xFF166E2E),
     val ankiReviewGreenSoft: Color = if (isDark) Color(0xFF132F1C) else Color(0xFFE5F4E9),
+    // Gate 2 Brand Accent (Sunny Yuzu-Amber) & WCAG-verified Semantic Game Tokens
+    val brandFill: Color = Color(0xFFFFB800),
+    val brandLip: Color = Color(0xFFD99400),
+    val brandOnFill: Color = Color(0xFF1A1200),
+    val brandSoft: Color = if (isDark) Color(0xFF332400) else Color(0xFFFFF4D6),
+    val brandInk: Color = if (isDark) Color(0xFFFFC42E) else Color(0xFF8F4F00),
+    val gameGoodFill: Color = Color(0xFF58CC02),
+    val gameGoodLip: Color = Color(0xFF439E00),
+    val gameGoodOnFill: Color = Color(0xFF0B2200),
+    val gameSkyFill: Color = Color(0xFF1CB0F6),
+    val gameSkyLip: Color = Color(0xFF1185C2),
+    val gameSkyOnFill: Color = Color(0xFF052133),
+    val gameHardFill: Color = Color(0xFFFF9600),
+    val gameHardLip: Color = Color(0xFFCC7000),
+    val gameHardOnFill: Color = Color(0xFF241100),
+    val gameAgainFill: Color = Color(0xFFD92626),
+    val gameAgainLip: Color = Color(0xFFA31616),
+    val gameAgainOnFill: Color = Color(0xFFFFFFFF),
+    val gameBerryFill: Color = Color(0xFFCE82FF),
+    val gameBerryLip: Color = Color(0xFF9E4ED9),
+    val gameBerryOnFill: Color = Color(0xFF1F0733),
+    val dangerSurfaceTint: Color = if (isDark) Color(0xFF321516) else Color(0xFFFCE9E7),
+    val surfaceNeutralLip: Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFDCD7CE),
+    val surfaceElevatedLip: Color = if (isDark) Color(0xFF48484A) else Color(0xFFD2CBC0),
+    val reduceMotionDarkenTarget: Color = Color(0xFF000000),
+    val reduceMotionLightenTarget: Color = Color(0xFFFFFFFF),
+    val chestVaultFill: Color = Color(0xFF264373),
+    val chestVaultLip: Color = Color(0xFF182C4F),
+    val navPillActiveTint: Color = if (isDark) Color(0x21FFFFFF) else Color(0x11111114),
+    val searchBackdrop: Color = if (isDark) Color(0xF7000000) else Color(0xFAFAF9F6),
 ) {
     val elevatedL1: Color get() = studyPlate
     val elevatedL2: Color get() = if (isDark) studyPlateElevated else canvasAlt
@@ -58,49 +88,41 @@ data class KanaPalette(
     val statusRed: Color get() = vermilion
 }
 
-/**
- * Warm Paper Light Mode (Apple iOS-26 tonal ladder):
- * #FAF9F6 Base canvas -> #FFFFFF Elevated L1 cards -> #F2EFE9 Elevated L2 nested pills.
- * Single restrained Vermilion accent (#D72B1F) + WCAG AA semantic status tokens.
- */
+/** Warm Paper Light Mode (#FAF9F6 canvas -> #FFFFFF L1 -> #EFECE6 L2; Sunny Yuzu #FFB800 brand). */
 val SunlitWashiPalette = KanaPalette(
     isDark = false,
     canvas = Color(0xFFFAF9F6),
-    canvasAlt = Color(0xFFF2EFE9),
+    canvasAlt = Color(0xFFEFECE6),
     studyPlate = Color(0xFFFFFFFF),
     studyPlateElevated = Color(0xFFFFFFFF),
-    studyPlateBorder = Color(0xFFE7E2D9),
-    inkPrimary = Color(0xFF111114),
+    studyPlateBorder = Color(0xFFE2DDD3),
+    inkPrimary = Color(0xFF141417),
     inkSecondary = Color(0xFF52525B),
-    inkMuted = Color(0xFF6B6B74),
-    vermilion = Color(0xFFD72B1F),
+    inkMuted = Color(0xFF5E5E68),
+    vermilion = Color(0xFFC40014),
     vermilionSoft = Color(0xFFFCE9E7),
-    matcha = Color(0xFF248A3D),
+    matcha = Color(0xFF166E2E),
     matchaSoft = Color(0xFFE5F4E9),
-    indigo = Color(0xFF007AFF),
+    indigo = Color(0xFF005BB8),
     indigoSoft = Color(0xFFE6F1FF),
-    amber = Color(0xFFC93400),
-    amberSoft = Color(0xFFFDEDE6),
-    plum = Color(0xFF5856D6),
+    amber = Color(0xFF9A4700),
+    amberSoft = Color(0xFFFFF1E0),
+    plum = Color(0xFF4340B8),
     glassTint = Color(0xE0FFFFFF),
     glassBorder = Color(0x14000000),
     glassHighlight = Color(0x66FFFFFF),
-    wakeUnlit = Color(0xFFE5DFD5),
-    divider = Color(0xFFDED8CE),
-    elevatedL3 = Color(0xFFE7E2D8),
-    ankiNewBlue = Color(0xFF007AFF),
+    wakeUnlit = Color(0xFFE2DDD3),
+    divider = Color(0xFFDCD7CE),
+    elevatedL3 = Color(0xFFE4DFD6),
+    ankiNewBlue = Color(0xFF005BB8),
     ankiNewBlueSoft = Color(0xFFE6F1FF),
-    ankiLearnRed = Color(0xFFD72B1F),
+    ankiLearnRed = Color(0xFFC40014),
     ankiLearnRedSoft = Color(0xFFFCE9E7),
-    ankiReviewGreen = Color(0xFF248A3D),
+    ankiReviewGreen = Color(0xFF166E2E),
     ankiReviewGreenSoft = Color(0xFFE5F4E9),
 )
 
-/**
- * Pure Apple OLED Dark Mode (iOS-26 Base -> Elevated luminance ladder):
- * #000000 Base canvas -> #1C1C1E Elevated L1 cards/sheets -> #2C2C2E Elevated L2 nested pills/controls
- * -> #3A3A3C Elevated L3 active surfaces. Single restrained Vermilion accent (#FF453A).
- */
+/** Pure Apple OLED Dark Mode (#000000 canvas -> #1C1C1E L1 -> #2C2C2E L2 -> #3A3A3C L3). */
 val KyotoLanternPalette = KanaPalette(
     isDark = true,
     canvas = Color(0xFF000000),
@@ -110,27 +132,27 @@ val KyotoLanternPalette = KanaPalette(
     studyPlateBorder = Color(0xFF2C2C2E),
     inkPrimary = Color(0xFFFFFFFF),
     inkSecondary = Color(0xFFB8B8BF),
-    inkMuted = Color(0xFF98989F),
-    vermilion = Color(0xFFFF453A),
-    vermilionSoft = Color(0xFF3A1816),
-    matcha = Color(0xFF30D158),
+    inkMuted = Color(0xFFAEAEB5),
+    vermilion = Color(0xFFFF8A80),
+    vermilionSoft = Color(0xFF321516),
+    matcha = Color(0xFF34D399),
     matchaSoft = Color(0xFF132F1C),
-    indigo = Color(0xFF0A84FF),
+    indigo = Color(0xFF5AC8FA),
     indigoSoft = Color(0xFF122742),
-    amber = Color(0xFFFF9F0A),
+    amber = Color(0xFFFFB340),
     amberSoft = Color(0xFF33230D),
-    plum = Color(0xFF5E5CE6),
+    plum = Color(0xFFA5A3FF),
     glassTint = Color(0xDB1C1C1E),
     glassBorder = Color(0x1FFFFFFF),
     glassHighlight = Color(0x24FFFFFF),
     wakeUnlit = Color(0xFF38383A),
     divider = Color(0xFF38383A),
     elevatedL3 = Color(0xFF3A3A3C),
-    ankiNewBlue = Color(0xFF0A84FF),
+    ankiNewBlue = Color(0xFF5AC8FA),
     ankiNewBlueSoft = Color(0xFF122742),
-    ankiLearnRed = Color(0xFFFF453A),
-    ankiLearnRedSoft = Color(0xFF3A1816),
-    ankiReviewGreen = Color(0xFF30D158),
+    ankiLearnRed = Color(0xFFFF8A80),
+    ankiLearnRedSoft = Color(0xFF321516),
+    ankiReviewGreen = Color(0xFF34D399),
     ankiReviewGreenSoft = Color(0xFF132F1C),
 )
 
@@ -161,32 +183,20 @@ val KleeOneFamily = FontFamily(
 fun studyGlyphFontFamily(handwriting: Boolean): FontFamily =
     if (handwriting) KleeOneFamily else ZenKakuFamily
 
-/**
- * Applies tabular/monospaced numerals ("tnum") so counters, timers, intervals, and metrics
- * stay optically aligned without horizontal jitter when values update.
- */
+/** Tabular numerals ("tnum") keep counters, timers, and FSRS intervals optically aligned. */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-/**
- * Apple HIG Default (Large) phone-first semantic Dynamic Type scale mapped onto Kana Studio's
- * Japanese font families. Enforces a strict >= 11.sp floor and exports tabular numeral presets.
- */
+/** Locked 4-Size UI Typography Scale (32 / 22 / 16 / 13sp; study plates use 52-104sp). */
 object KanaType {
     val largeTitle: TextStyle = TextStyle(
         fontFamily = ZenMaruFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 41.sp,
+        fontSize = 32.sp,
+        lineHeight = 39.sp,
         letterSpacing = (-0.4).sp,
     )
 
-    val title1: TextStyle = TextStyle(
-        fontFamily = ZenMaruFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.2).sp,
-    )
+    val title1: TextStyle = largeTitle
 
     val title2: TextStyle = TextStyle(
         fontFamily = ZenMaruFamily,
@@ -195,40 +205,25 @@ object KanaType {
         lineHeight = 28.sp,
     )
 
-    val title3: TextStyle = TextStyle(
-        fontFamily = ZenMaruFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 25.sp,
-    )
+    val title3: TextStyle = title2
 
     val headline: TextStyle = TextStyle(
         fontFamily = ZenMaruFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 17.sp,
+        fontSize = 16.sp,
         lineHeight = 22.sp,
     )
 
     val body: TextStyle = TextStyle(
         fontFamily = ZenKakuFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 17.sp,
-        lineHeight = 23.sp,
-    )
-
-    val callout: TextStyle = TextStyle(
-        fontFamily = ZenKakuFamily,
-        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 21.sp,
+        lineHeight = 22.sp,
     )
 
-    val subhead: TextStyle = TextStyle(
-        fontFamily = ZenKakuFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-    )
+    val callout: TextStyle = body
+
+    val subhead: TextStyle = body
 
     val footnote: TextStyle = TextStyle(
         fontFamily = ZenMaruFamily,
@@ -240,15 +235,14 @@ object KanaType {
     val caption1: TextStyle = TextStyle(
         fontFamily = ZenMaruFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
     )
 
-    val caption2: TextStyle = TextStyle(
-        fontFamily = ZenMaruFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
+    val caption2: TextStyle = caption1
+
+    val allUiStyles: List<TextStyle> = listOf(
+        largeTitle, title1, title2, title3, headline, body, callout, subhead, footnote, caption1, caption2,
     )
 
     val tabularDisplay: TextStyle = largeTitle.tabular()
@@ -290,7 +284,7 @@ fun KanaTheme(
     val palette = if (darkTheme) KyotoLanternPalette else SunlitWashiPalette
     val colorScheme = if (darkTheme) {
         darkColorScheme(
-            primary = palette.vermilion,
+            primary = palette.brandFill,
             secondary = palette.matcha,
             tertiary = palette.ankiNewBlue,
             background = palette.canvas,
@@ -299,7 +293,7 @@ fun KanaTheme(
             surfaceContainer = palette.studyPlate,
             surfaceContainerHigh = palette.studyPlateElevated,
             surfaceContainerHighest = palette.elevatedL3,
-            onPrimary = Color.White,
+            onPrimary = palette.brandOnFill,
             onBackground = palette.inkPrimary,
             onSurface = palette.inkPrimary,
             onSurfaceVariant = palette.inkSecondary,
@@ -308,7 +302,7 @@ fun KanaTheme(
         )
     } else {
         lightColorScheme(
-            primary = palette.vermilion,
+            primary = palette.brandFill,
             secondary = palette.matcha,
             tertiary = palette.ankiNewBlue,
             background = palette.canvas,
@@ -317,7 +311,7 @@ fun KanaTheme(
             surfaceContainer = palette.studyPlate,
             surfaceContainerHigh = palette.canvasAlt,
             surfaceContainerHighest = palette.elevatedL3,
-            onPrimary = Color.White,
+            onPrimary = palette.brandOnFill,
             onBackground = palette.inkPrimary,
             onSurface = palette.inkPrimary,
             onSurfaceVariant = palette.inkSecondary,

@@ -48,12 +48,12 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_vintro"),
             kind = ExerciseKind.STUDY_INTRO,
-            promptLabel = "Encode this word",
+            promptLabel = "New word · ${vocab.level}",
             heroGlyph = vocab.word,
             subPrompt = vocab.reading,
             audioKey = vocab.audioMp3 ?: vocab.word,
             correctOptionId = "got_it",
-            options = listOf(LessonOption(id = "got_it", primaryText = "Got it ->")),
+            options = listOf(LessonOption(id = "got_it", primaryText = "Start practice")),
             explainJp = vocab.word,
             explainReading = vocab.reading,
             explainEn = vocab.meaning,
@@ -69,7 +69,12 @@ object JlptQuestionFactory {
             sentenceAudio = vocab.sentenceAudioMp3 ?: vocab.exampleJp.takeIf { it.isNotBlank() },
             isKanaLookalike = false,
             sourceItemId = vocab.id,
-            introHookLabel = "New Vocab · ${vocab.level}",
+            introHookLabel = "New word · ${vocab.level}",
+            speakerId = when (vocab.level) {
+                "N5" -> "hachi"
+                "N2" -> "rei"
+                else -> "mina"
+            },
         )
     }
 
@@ -83,12 +88,12 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_kintro"),
             kind = ExerciseKind.STUDY_INTRO,
-            promptLabel = "Encode this kanji",
+            promptLabel = "New kanji · ${kanji.level}",
             heroGlyph = kanji.kanji,
             subPrompt = reading,
             audioKey = ex?.audioMp3 ?: ex?.word ?: kanji.kanji,
             correctOptionId = "got_it",
-            options = listOf(LessonOption(id = "got_it", primaryText = "Got it ->")),
+            options = listOf(LessonOption(id = "got_it", primaryText = "Start practice")),
             explainJp = kanji.kanji,
             explainReading = reading,
             explainEn = kanji.meaning,
@@ -104,7 +109,8 @@ object JlptQuestionFactory {
             sentenceAudio = ex?.audioMp3 ?: ex?.word,
             isKanaLookalike = false,
             sourceItemId = kanji.id,
-            introHookLabel = "New Kanji · ${kanji.level}",
+            introHookLabel = "New kanji · ${kanji.level}",
+            speakerId = "kenji",
         )
     }
 
@@ -116,12 +122,12 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_gintro"),
             kind = ExerciseKind.STUDY_INTRO,
-            promptLabel = "Encode this pattern",
+            promptLabel = "New grammar · ${grammar.level}",
             heroGlyph = grammar.pattern,
             subPrompt = grammar.formation,
             audioKey = ex?.audioMp3 ?: ex?.jp,
             correctOptionId = "got_it",
-            options = listOf(LessonOption(id = "got_it", primaryText = "Got it ->")),
+            options = listOf(LessonOption(id = "got_it", primaryText = "Start practice")),
             explainJp = grammar.pattern,
             explainReading = grammar.formation,
             explainEn = grammar.meaning,
@@ -138,7 +144,8 @@ object JlptQuestionFactory {
             isKanaLookalike = false,
             grammarBadge = grammar.pattern,
             sourceItemId = grammar.id,
-            introHookLabel = "New Grammar · ${grammar.level}",
+            introHookLabel = "New grammar · ${grammar.level}",
+            speakerId = if (grammar.level == "N2") "rei" else "poko",
         )
     }
 
@@ -166,7 +173,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_vm"),
             kind = ExerciseKind.JLPT_VOCAB_MEANING,
-            promptLabel = if (isSpiralReview) "Spiral review: pick the meaning" else "Pick the meaning",
+            promptLabel = if (isSpiralReview) "Earlier check: pick the meaning" else "Pick the meaning",
             heroGlyph = vocab.word,
             subPrompt = "",
             audioKey = vocab.audioMp3 ?: vocab.word,
@@ -189,6 +196,11 @@ object JlptQuestionFactory {
             sourceItemId = vocab.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = when (vocab.level) {
+                "N5" -> "hachi"
+                "N2" -> "rei"
+                else -> "mina"
+            },
         )
     }
 
@@ -216,7 +228,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_va"),
             kind = ExerciseKind.JLPT_VOCAB_AUDIO,
-            promptLabel = if (isSpiralReview) "Spiral review: listen and match" else "Listen and match the word",
+            promptLabel = if (isSpiralReview) "Earlier check: listen and match" else "Listen and match the word",
             heroGlyph = "",
             subPrompt = posLabel,
             audioKey = vocab.audioMp3 ?: vocab.word,
@@ -239,6 +251,7 @@ object JlptQuestionFactory {
             sourceItemId = vocab.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = "mina",
         )
     }
 
@@ -267,7 +280,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_km"),
             kind = ExerciseKind.JLPT_KANJI_MEANING,
-            promptLabel = if (isSpiralReview) "Spiral review: kanji meaning" else "What does this kanji mean?",
+            promptLabel = if (isSpiralReview) "Earlier check: kanji meaning" else "What does this kanji mean?",
             heroGlyph = kanji.kanji,
             subPrompt = "",
             audioKey = ex?.audioMp3 ?: ex?.word ?: kanji.kanji,
@@ -290,6 +303,7 @@ object JlptQuestionFactory {
             sourceItemId = kanji.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = "kenji",
         )
     }
 
@@ -319,7 +333,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_kr"),
             kind = ExerciseKind.JLPT_KANJI_READING,
-            promptLabel = if (isSpiralReview) "Spiral review: kanji reading" else "Pick the kanji reading",
+            promptLabel = if (isSpiralReview) "Earlier check: kanji reading" else "Pick the kanji reading",
             heroGlyph = kanji.kanji,
             subPrompt = kanji.meaning,
             audioKey = ex?.audioMp3 ?: ex?.word ?: kanji.kanji,
@@ -342,6 +356,7 @@ object JlptQuestionFactory {
             sourceItemId = kanji.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = "kenji",
         )
     }
 
@@ -364,7 +379,7 @@ object JlptQuestionFactory {
             return LessonQuestion(
                 id = nextId("j_gc"),
                 kind = ExerciseKind.JLPT_GRAMMAR_CLOZE,
-                promptLabel = if (isSpiralReview) "Spiral review: match grammar" else "Match the grammar pattern",
+                promptLabel = if (isSpiralReview) "Earlier check: match grammar" else "Match the grammar pattern",
                 heroGlyph = grammar.meaning,
                 subPrompt = ex?.en.orEmpty(),
                 audioKey = ex?.audioMp3 ?: ex?.jp,
@@ -388,6 +403,7 @@ object JlptQuestionFactory {
                 sourceItemId = grammar.id,
                 isSpiralReview = isSpiralReview,
                 isReask = isReask,
+                speakerId = if (grammar.level == "N2") "rei" else "poko",
             )
         }
 
@@ -401,7 +417,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_gc"),
             kind = ExerciseKind.JLPT_GRAMMAR_CLOZE,
-            promptLabel = if (isSpiralReview) "Spiral review: complete sentence" else "Complete the sentence",
+            promptLabel = if (isSpiralReview) "Earlier check: complete sentence" else "Complete the sentence",
             heroGlyph = prompt.sentence,
             subPrompt = prompt.translation,
             audioKey = completed,
@@ -425,6 +441,7 @@ object JlptQuestionFactory {
             sourceItemId = grammar.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = if (grammar.level == "N2") "rei" else "poko",
         )
     }
 
@@ -461,6 +478,7 @@ object JlptQuestionFactory {
             targetReading = chosen.firstOrNull()?.reading.orEmpty(),
             targetMeaning = chosen.firstOrNull()?.meaning.orEmpty(),
             isKanaLookalike = false,
+            speakerId = "mina",
         )
     }
 
@@ -497,6 +515,7 @@ object JlptQuestionFactory {
             targetReading = chosen.firstOrNull()?.let(::primaryKanjiReading).orEmpty(),
             targetMeaning = chosen.firstOrNull()?.meaning.orEmpty(),
             isKanaLookalike = false,
+            speakerId = "kenji",
         )
     }
 
@@ -517,7 +536,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_vsb"),
             kind = ExerciseKind.SENTENCE_BUILD,
-            promptLabel = if (isSpiralReview) "Spiral review: build the sentence" else "Build the Japanese sentence",
+            promptLabel = if (isSpiralReview) "Earlier check: build the sentence" else "Build the Japanese sentence",
             heroGlyph = vocab.exampleEn.ifBlank { vocab.meaning },
             subPrompt = "Tap tiles in natural Japanese order",
             audioKey = audio,
@@ -542,6 +561,7 @@ object JlptQuestionFactory {
             sourceItemId = vocab.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = "kenji",
         )
     }
 
@@ -564,7 +584,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_gsb"),
             kind = ExerciseKind.SENTENCE_BUILD,
-            promptLabel = if (isSpiralReview) "Spiral review: build the sentence" else "Build the Japanese sentence",
+            promptLabel = if (isSpiralReview) "Earlier check: build the sentence" else "Build the Japanese sentence",
             heroGlyph = ex?.en ?: grammar.meaning,
             subPrompt = "Arrange the tiles using ${grammar.pattern}",
             audioKey = audio,
@@ -589,6 +609,7 @@ object JlptQuestionFactory {
             sourceItemId = grammar.id,
             isSpiralReview = isSpiralReview,
             isReask = isReask,
+            speakerId = "poko",
         )
     }
 
@@ -607,7 +628,7 @@ object JlptQuestionFactory {
         return LessonQuestion(
             id = nextId("j_rd"),
             kind = ExerciseKind.JLPT_READING_PASSAGE,
-            promptLabel = "Reading Check: ${passage.title}",
+            promptLabel = "Reading check: ${passage.title}",
             heroGlyph = q.question,
             subPrompt = passage.setting,
             audioKey = firstLine?.jp,
@@ -628,6 +649,7 @@ object JlptQuestionFactory {
             isKanaLookalike = false,
             passage = passage,
             sourceItemId = passage.id,
+            speakerId = "rei",
         )
     }
 

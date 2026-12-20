@@ -5,6 +5,8 @@ app/build/
 captures/
 *.hprof
 *.apk
+*.apk.idsig
+*.idsig
 *.aab
 
 # Local SDK & Signing Secrets (NEVER COMMIT)
@@ -19,6 +21,11 @@ keystore.properties
 *.iml
 .DS_Store
 Thumbs.db
+
+# Firebase CLI scratch
+.firebase/
+firebase-debug.log
+firestore-debug.log
 
 # Python & Art pipeline scratch
 **/__pycache__/

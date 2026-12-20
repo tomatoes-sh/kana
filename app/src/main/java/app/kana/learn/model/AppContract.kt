@@ -1,5 +1,7 @@
 package app.kana.learn.model
 
+import app.kana.learn.sync.CloudSyncUiState
+
 enum class NavTab(val label: String) {
     HOME("Home"),
     PATH("Path"),
@@ -84,6 +86,7 @@ data class LessonQuestion(
     val sourceItemId: String? = null,
     val isSpiralReview: Boolean = false,
     val introHookLabel: String = "",
+    val speakerId: String = CompanionId.HACHI.id,
 )
 
 enum class AnswerPhase {
@@ -218,12 +221,12 @@ data class AppUiState(
     val activeTab: NavTab = NavTab.HOME,
     val settings: UserSettings = UserSettings(),
     val companion: CompanionProfile = CompanionProfile(
-        id = "koala",
-        name = "Koko",
-        jpName = "ココ",
-        role = "Calm",
-        tagline = "Quiet, dry, allergic to cramming.",
-        personality = "Steady and blunt when something slips.",
+        id = CompanionId.HACHI.id,
+        name = CompanionId.HACHI.displayName,
+        jpName = CompanionId.HACHI.jpName,
+        role = "Kana & N5",
+        tagline = "Warm daily rhythm for kana speed and first N5 sentences.",
+        personality = "Upbeat, observant, and plainspoken about lookalike traps.",
     ),
     val completedUnitIds: Set<String> = emptySet(),
     val unlockedBadgeIds: Set<String> = emptySet(),
@@ -251,4 +254,5 @@ data class AppUiState(
     val globalSearchQuery: String = "",
     val globalSearchResult: GlobalSearchResult = GlobalSearchResult(),
     val showGlobalSearchSheet: Boolean = false,
+    val cloudSync: CloudSyncUiState = CloudSyncUiState(),
 )

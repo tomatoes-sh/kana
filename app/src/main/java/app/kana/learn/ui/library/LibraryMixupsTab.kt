@@ -1,10 +1,18 @@
 package app.kana.learn.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -13,25 +21,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.ConfusionEntry
 import app.kana.learn.model.KanaChar
-import app.kana.learn.ui.art.AnimalMood
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
-import app.kana.learn.ui.motion.iosPressScale
-import app.kana.learn.ui.theme.*
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
+import app.kana.learn.ui.components.TactileBevelTextButton
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastReaction
+import app.kana.learn.ui.lottie.CastStageView
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaStudyGlyphType
+import app.kana.learn.ui.theme.KanaThemeTokens
+import app.kana.learn.ui.theme.KanaType
+import app.kana.learn.ui.theme.LocalHandwritingFont
+import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.studyGlyphFontFamily
+import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun ConfusionHeatmapTab(
@@ -39,6 +52,7 @@ internal fun ConfusionHeatmapTab(
     kanaById: Map<String, KanaChar>,
     listState: LazyListState,
     onDrillPair: (shownId: String, pickedId: String) -> Unit,
+    onStartSpeedCheck: () -> Unit = {},
     bottomClearance: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -49,67 +63,56 @@ internal fun ConfusionHeatmapTab(
     }
 
     if (sortedPairs.isEmpty()) {
-        val defaultShownId = if ("h_nu" in kanaById) "h_nu" else kanaById.keys.firstOrNull().orEmpty()
-        val defaultPickedId = if ("h_me" in kanaById) "h_me" else defaultShownId
-        val ctaInt = remember { MutableInteractionSource() }
-        val ctaPressed by ctaInt.collectIsPressedAsState()
-
         Box(
             modifier = modifier.fillMaxSize().padding(bottom = bottomClearance),
             contentAlignment = Alignment.Center,
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = KanaSpacing.xxl),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(KanaSpacing.md),
             ) {
-                MarkerAnimalRig(
-                    animal = MarkerAnimal.TANUKI,
-                    mood = AnimalMood.THINKING,
-                    size = 132.dp,
-                    contentDescription = "Curious Tanuki studying lookalike kana",
+                CastStageView(
+                    member = CastMember.POKO,
+                    reaction = CastReaction.IDLE,
+                    modifier = Modifier.size(KanaSpacing.castAvatarEmpty),
+                    contentDescription = "Poko tea tanuki waiting for kana mix-ups",
                 )
                 Text(
-                    text = "No mix-ups yet",
+                    text = "No kana mix-ups logged yet",
                     color = palette.inkPrimary,
                     style = KanaType.title2,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "When a lookalike pair trips you up in a lesson, it lands here so you can drill the stroke difference head-to-head.",
+                    text = "Finish the 2-minute speed check or a unit to map your lookalike traps.",
                     color = palette.inkSecondary,
                     style = KanaType.subhead,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 180.dp, minHeight = 48.dp)
-                        .iosPressScale(pressed = ctaPressed)
-                        .clip(CircleShape)
-                        .background(palette.vermilion)
-                        .clickable(interactionSource = ctaInt, indication = null, role = Role.Button) {
-                            onDrillPair(defaultShownId, defaultPickedId)
-                        }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Run twin drill", color = Color.White, style = KanaType.headline)
-                }
+                Spacer(Modifier.height(KanaSpacing.xs))
+                TactileBevelTextButton(
+                    text = "Test kana speed",
+                    onClick = onStartSpeedCheck,
+                    tone = KanaButtonTone.BRAND_YUZU,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         return
     }
 
     val maxCount = sortedPairs.maxOf { it.count }.coerceAtLeast(1)
+    val innerRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
 
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 6.dp, bottom = bottomClearance),
+        contentPadding = PaddingValues(top = KanaSpacing.xs, bottom = bottomClearance),
     ) {
         item(key = "mixups_header") {
-            LibrarySectionCountHeader("Frequent Mix-ups", "${sortedPairs.size} Found")
+            val pairLabel = if (sortedPairs.size == 1) "1 pair" else "${sortedPairs.size} pairs"
+            LibrarySectionCountHeader("Frequent mix-ups", pairLabel)
         }
 
         itemsIndexed(items = sortedPairs, key = { _, it -> "${it.shownId}_${it.pickedId}" }) { idx, entry ->
@@ -119,8 +122,6 @@ internal fun ConfusionHeatmapTab(
             val pickedGlyph = picked?.glyph ?: entry.pickedId
             val barFraction = (entry.count.toFloat() / maxCount.toFloat()).coerceIn(0.12f, 1f)
             val shape = groupedRowShape(idx, sortedPairs.lastIndex)
-            val drillInt = remember { MutableInteractionSource() }
-            val drillPressed by drillInt.collectIsPressedAsState()
 
             Column(
                 modifier = Modifier
@@ -128,58 +129,103 @@ internal fun ConfusionHeatmapTab(
                     .clip(shape)
                     .background(palette.studyPlate),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(palette.canvasAlt).padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        Text(shownGlyph, color = palette.ankiReviewGreen, fontFamily = glyphFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp)
-                        Box(Modifier.width(0.5.dp).height(22.dp).background(palette.divider))
-                        Text(pickedGlyph, color = palette.vermilion, fontFamily = glyphFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp)
-                    }
-
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (shown != null && picked != null) "${shown.romaji} vs ${picked.romaji}" else "$shownGlyph vs $pickedGlyph",
-                                color = palette.inkPrimary,
-                                style = KanaType.headline,
-                            )
-                            Text(
-                                text = "${entry.count}x",
-                                color = palette.vermilion,
-                                style = KanaType.footnote.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Black).tabular(),
-                            )
-                        }
-                        Text("Shown $shownGlyph, picked $pickedGlyph", color = palette.inkSecondary, style = KanaType.subhead)
-                        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.wakeUnlit)) {
-                            Box(Modifier.fillMaxWidth(barFraction).height(6.dp).clip(CircleShape).background(palette.vermilion))
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 60.dp, minHeight = 48.dp)
-                            .iosPressScale(pressed = drillPressed)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.vermilionSoft)
-                            .clickable(interactionSource = drillInt, indication = null, role = Role.Button) {
-                                onDrillPair(entry.shownId, entry.pickedId)
+                AdaptiveAccessibilityRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(KanaSpacing.md),
+                    horizontalSpacing = KanaSpacing.md,
+                    verticalSpacing = KanaSpacing.smPlus,
+                    leadingContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(innerRadius))
+                                    .background(palette.canvasAlt)
+                                    .padding(horizontal = KanaSpacing.smPlus, vertical = KanaSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
+                            ) {
+                                Text(
+                                    text = shownGlyph,
+                                    color = palette.ankiReviewGreen,
+                                    style = KanaStudyGlyphType.pair.copy(fontFamily = glyphFont),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(KanaSpacing.hairline)
+                                        .height(KanaSpacing.iconNav)
+                                        .background(palette.divider),
+                                )
+                                Text(
+                                    text = pickedGlyph,
+                                    color = palette.ankiLearnRed,
+                                    style = KanaStudyGlyphType.pair.copy(fontFamily = glyphFont),
+                                )
                             }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Drill", color = palette.vermilion, style = KanaType.footnote.copy(fontWeight = FontWeight.Bold))
-                    }
-                }
+
+                            Column(
+                                modifier = Modifier.weight(1f, fill = false),
+                                verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
+                                ) {
+                                    Text(
+                                        text = if (shown != null && picked != null) "${shown.romaji} vs ${picked.romaji}" else "$shownGlyph vs $pickedGlyph",
+                                        color = palette.inkPrimary,
+                                        style = KanaType.headline,
+                                    )
+                                    Text(
+                                        text = "${entry.count}x",
+                                        color = palette.ankiLearnRed,
+                                        style = KanaType.footnote.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Black).tabular(),
+                                    )
+                                }
+                                Text(
+                                    text = "Shown $shownGlyph, picked $pickedGlyph",
+                                    color = palette.inkSecondary,
+                                    style = KanaType.subhead,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(KanaSpacing.progressBarThin)
+                                        .clip(CircleShape)
+                                        .background(palette.wakeUnlit),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(barFraction)
+                                            .height(KanaSpacing.progressBarThin)
+                                            .clip(CircleShape)
+                                            .background(palette.ankiLearnRed),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    trailingContent = {
+                        TactileBevelTextButton(
+                            text = "Drill",
+                            onClick = { onDrillPair(entry.shownId, entry.pickedId) },
+                            tone = KanaButtonTone.SURFACE_ELEVATED,
+                            cornerRadius = innerRadius,
+                            lipDepth = KanaSpacing.bevelLipKeycap,
+                            modifier = Modifier.width(KanaSpacing.companionCardWidth),
+                        )
+                    },
+                )
 
                 if (idx < sortedPairs.lastIndex) {
-                    HorizontalDivider(modifier = Modifier.padding(start = 100.dp), thickness = 0.5.dp, color = palette.divider)
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = KanaSpacing.mixupDividerInset),
+                        thickness = KanaSpacing.hairline,
+                        color = palette.divider,
+                    )
                 }
             }
         }

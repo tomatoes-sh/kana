@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.LocalReduceTransparency
@@ -62,7 +64,7 @@ fun ScrollEdgeFadeApron(
     height: Dp = if (edge == ScrollEdge.Top) 44.dp else 96.dp,
     canvasColor: Color = KanaThemeTokens.palette.canvas,
 ) {
-    val reduceTransparency = LocalReduceTransparency.current || LocalReduceMotion.current
+    val reduceTransparency = LocalReduceTransparency.current || rememberEffectiveReduceMotion()
 
     Spacer(
         modifier = modifier
@@ -81,12 +83,12 @@ fun ScrollEdgeFadeApron(
                         )
                     }
                     ScrollEdge.Bottom -> if (reduceTransparency) {
-                        arrayOf(0.0f to Color.Transparent, 0.32f to canvasColor.copy(alpha = 0.96f), 1.0f to canvasColor)
+                        arrayOf(0.0f to Color.Transparent, 0.25f to canvasColor.copy(alpha = 0.98f), 1.0f to canvasColor)
                     } else {
                         arrayOf(
                             0.0f to Color.Transparent,
-                            0.26f to canvasColor.copy(alpha = 0.44f),
-                            0.62f to canvasColor.copy(alpha = 0.90f),
+                            0.22f to canvasColor.copy(alpha = 0.72f),
+                            0.48f to canvasColor.copy(alpha = 0.96f),
                             1.0f to canvasColor,
                         )
                     }
@@ -122,7 +124,7 @@ fun LiquidGlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val reduceTransparency = LocalReduceTransparency.current
     val opaqueFallback = reduceMotion || reduceTransparency
     val useAgsl = isAgslSupportedRuntime(LocalInspectionMode.current, reduceMotion, reduceTransparency)
@@ -221,7 +223,7 @@ fun LiquidGlassHeaderPill(
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 

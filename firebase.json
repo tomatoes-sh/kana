@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "edition": "enterprise",
+    "database": "kana-db",
+    "location": "us-central1"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Kana",
+        "supportEmail": "gpartho824@gmail.com",
+        "authorizedRedirectUris": [
+          "https://a1-7f9a97e4.firebaseapp.com/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

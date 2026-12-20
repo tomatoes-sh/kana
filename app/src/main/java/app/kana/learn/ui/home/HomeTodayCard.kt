@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,73 +23,72 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.kana.learn.engine.DailyFocusPlan
+import app.kana.learn.engine.FocusAction
 import app.kana.learn.model.HomeUnitPreviewItem
-import app.kana.learn.model.StudyTrack
-import app.kana.learn.ui.art.AnimalMood
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
 import app.kana.learn.ui.components.AdaptiveAccessibilityRow
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelTextButton
 import app.kana.learn.ui.components.WakeBars
-import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.components.staggeredSpringReveal
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastReaction
+import app.kana.learn.ui.lottie.CastStageView
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.RollingNumberText
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
-import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.studyGlyphFontFamily
 import app.kana.learn.ui.theme.tabular
 
 @Composable
 internal fun TodayUnitCard(
     todayUnit: HomeTodayUnitUi,
-    activeTrack: StudyTrack,
-    activeCompanion: String = "shiba",
+    activeCompanion: String = "hachi",
     hourOfDay: Int,
+    focusPlan: DailyFocusPlan? = null,
     onPlayAudio: (String) -> Unit,
-    onStartUnit: () -> Unit,
+    onPrimaryAction: () -> Unit,
     onTickHaptic: (() -> Unit)?,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
-    val outerRadius = 20.dp
-    val innerPad = 12.dp
-    val chipRadius = concentricRadius(outerRadius, innerPad)
+    val isAccessibilityScale = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
+    val outerRadius = KanaRadii.card
+    val cardPadding = KanaSpacing.md
+    // Exact V11 call-site concentric math: r_inner = max(0, 20 - 12) = 8dp
+    val chipRadius = KanaRadii.concentric(outerRadius, cardPadding)
 
-    val timeLabel = when (hourOfDay) {
-        in 5..11 -> "Morning session"
-        in 12..17 -> "Afternoon session"
-        else -> "Evening session"
-    }
-    val heroAnimal = when (activeCompanion.lowercase()) {
-        "kurama" -> MarkerAnimal.KURAMA
-        "tanuki", "poko" -> MarkerAnimal.TANUKI
-        "maneki", "mikan" -> MarkerAnimal.MANEKI
-        "tsuru" -> MarkerAnimal.TSURU
-        "shiba", "hachi", "koko" -> MarkerAnimal.SHIBA
-        else -> when (activeTrack) {
-            StudyTrack.KANA, StudyTrack.N5 -> MarkerAnimal.SHIBA
-            StudyTrack.N4 -> MarkerAnimal.TANUKI
-            StudyTrack.N3, StudyTrack.N2 -> MarkerAnimal.KURAMA
+    val timeLabel = when (focusPlan?.action) {
+        FocusAction.REVIEW_FIRST -> "Priority review"
+        FocusAction.TAME_LEECH -> "Tricky pair"
+        else -> when (hourOfDay) {
+            in 5..11 -> "Morning session"
+            in 12..17 -> "Afternoon session"
+            else -> "Evening session"
         }
     }
+    val castMember = CastMember.fromId(focusPlan?.speakerId ?: activeCompanion)
+    val headlineText = focusPlan?.headline ?: todayUnit.title
+    val rationaleText = focusPlan?.rationale ?: todayUnit.subtitle
+    val ctaLabel = focusPlan?.ctaLabel ?: "Start Unit ${todayUnit.unitNumber}"
+
     val progress = if (todayUnit.totalUnitsInTrack > 0) {
         todayUnit.completedUnitsInTrack.toFloat() / todayUnit.totalUnitsInTrack.toFloat()
     } else {
         0f
     }
-
-    val ctaInteraction = remember { MutableInteractionSource() }
-    val ctaPressed by ctaInteraction.collectIsPressedAsState()
 
     StudyPlate(
         modifier = Modifier
@@ -99,73 +97,75 @@ internal fun TodayUnitCard(
         elevated = false,
         borderColor = Color.Transparent,
         cornerRadius = outerRadius,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(cardPadding),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Refined Apple Fitness / N26-caliber header with living 2D marker animal companion
+        Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.md),
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = timeLabel,
-                            color = palette.vermilion,
-                            style = KanaType.footnote,
-                            maxLines = 1,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(palette.elevatedL2)
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) {
+                    AdaptiveAccessibilityRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalSpacing = KanaSpacing.sm,
+                        verticalSpacing = KanaSpacing.xs,
+                        leadingContent = {
                             Text(
-                                text = "Unit ${todayUnit.unitNumber} · ${todayUnit.estimatedMinutes} min",
-                                color = palette.inkSecondary,
-                                style = KanaType.caption1.tabular(),
-                                maxLines = 1,
+                                text = timeLabel,
+                                color = palette.brandInk,
+                                style = KanaType.footnote,
+                                maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 1,
                             )
-                        }
-                    }
+                        },
+                        trailingContent = {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(KanaRadii.pill))
+                                    .background(palette.elevatedL2)
+                                    .padding(horizontal = KanaSpacing.sm, vertical = KanaSpacing.xxs),
+                            ) {
+                                Text(
+                                    text = "Unit ${todayUnit.unitNumber} · ${todayUnit.estimatedMinutes} min",
+                                    color = palette.inkSecondary,
+                                    style = KanaType.caption1.tabular(),
+                                    maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 1,
+                                )
+                            }
+                        },
+                    )
 
                     Text(
-                        text = todayUnit.title,
+                        text = headlineText,
                         color = palette.inkPrimary,
                         style = KanaType.title2,
-                        maxLines = 2,
+                        maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = todayUnit.subtitle,
+                        text = rationaleText,
                         color = palette.inkSecondary,
                         style = KanaType.subhead,
-                        maxLines = 2,
+                        maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
-                MarkerAnimalRig(
-                    animal = heroAnimal,
-                    mood = AnimalMood.IDLE,
-                    size = 72.dp,
-                    contentDescription = "${heroAnimal.name.lowercase().replaceFirstChar { it.uppercase() }} study companion",
+                CastStageView(
+                    member = castMember,
+                    reaction = CastReaction.IDLE,
+                    modifier = Modifier.size(KanaSpacing.castAvatarCard),
+                    contentDescription = "${castMember.displayName} study companion",
                 )
             }
 
-            // Concentric inner audio preview row (r_in = 8dp inside 12dp pad)
             if (todayUnit.previewItems.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                 ) {
                     todayUnit.previewItems.take(3).forEach { item ->
                         AudioPreviewChip(
@@ -178,12 +178,11 @@ internal fun TodayUnitCard(
                 }
             }
 
-            // Track progress bar + tabular RollingNumberText
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                 AdaptiveAccessibilityRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalSpacing = 8.dp,
-                    verticalSpacing = 2.dp,
+                    horizontalSpacing = KanaSpacing.sm,
+                    verticalSpacing = KanaSpacing.xxs,
                     leadingContent = {
                         Text(
                             text = "Track progress",
@@ -194,7 +193,7 @@ internal fun TodayUnitCard(
                     trailingContent = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
                         ) {
                             RollingNumberText(
                                 value = todayUnit.completedUnitsInTrack,
@@ -212,33 +211,20 @@ internal fun TodayUnitCard(
                 WakeBars(
                     progress = progress,
                     bars = todayUnit.totalUnitsInTrack.coerceIn(10, 38),
-                    height = 18.dp,
+                    accentColor = palette.brandFill,
+                    height = KanaSpacing.wakeBarHeightHome,
                     onTickHaptic = onTickHaptic,
                 )
             }
 
-            // Single primary full-width 52dp Vermilion pill CTA
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .iosPressScale(pressed = ctaPressed, reduceMotion = reduceMotion)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.vermilion)
-                    .clickable(
-                        interactionSource = ctaInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onStartUnit,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Start Unit ${todayUnit.unitNumber}",
-                    color = Color.White,
-                    style = KanaType.headline,
-                )
-            }
+            // Strictly ONE filled primary CTA on HomeScreen (A07), concentric with card (20 - 12 = 8dp)
+            TactileBevelTextButton(
+                text = ctaLabel,
+                tone = KanaButtonTone.BRAND_YUZU,
+                cornerRadius = chipRadius,
+                onClick = onPrimaryAction,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -251,7 +237,8 @@ private fun AudioPreviewChip(
     modifier: Modifier = Modifier,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val isAccessibilityScale = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     val glyphFont = studyGlyphFontFamily(LocalHandwritingFont.current)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -262,15 +249,13 @@ private fun AudioPreviewChip(
         .substringBefore(",")
         .trim()
     val subLine = primaryReading.ifBlank { item.meaning }
-    val glyphSize = when {
-        item.glyph.length <= 1 -> 26.sp
-        item.glyph.length == 2 -> 20.sp
-        else -> 16.sp
-    }
+    // Locked strictly to KanaType's 4 UI sizes (title2 22sp for 1-2 glyphs, headline 16sp for longer)
+    val glyphStyle = (if (item.glyph.length <= 2) KanaType.title2 else KanaType.headline)
+        .copy(fontFamily = glyphFont, fontWeight = FontWeight.Bold)
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 60.dp)
+            .defaultMinSize(minHeight = KanaSpacing.audioChipMinHeight)
             .iosPressScale(pressed = pressed, reduceMotion = reduceMotion)
             .clip(RoundedCornerShape(cornerRadius))
             .background(palette.elevatedL2)
@@ -280,45 +265,38 @@ private fun AudioPreviewChip(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = KanaSpacing.sm, vertical = KanaSpacing.sm),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
             ) {
                 Text(
                     text = item.glyph,
                     color = palette.inkPrimary,
-                    fontFamily = glyphFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = glyphSize,
-                    lineHeight = (glyphSize.value + 4f).sp,
-                    maxLines = 1,
+                    style = glyphStyle,
+                    maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
                     imageVector = KanaIcons.Speaker,
                     contentDescription = "Play ${item.glyph}",
-                    tint = palette.vermilion,
-                    modifier = Modifier.size(13.dp),
+                    tint = palette.brandInk,
+                    modifier = Modifier.size(KanaSpacing.iconSm),
                 )
             }
             if (subLine.isNotBlank()) {
                 Text(
                     text = subLine,
                     color = palette.inkSecondary,
-                    style = KanaType.caption1.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
+                    style = KanaType.caption1,
+                    maxLines = if (isAccessibilityScale) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

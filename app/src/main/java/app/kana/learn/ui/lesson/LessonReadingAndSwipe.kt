@@ -31,16 +31,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.LessonQuestion
 import app.kana.learn.model.LessonSessionState
+import app.kana.learn.ui.components.AdaptiveAccessibilityRow
 import app.kana.learn.ui.components.DraggableCardSwap
 import app.kana.learn.ui.components.FlipCard3D
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.StudyPlate
-import app.kana.learn.ui.components.concentricRadius
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaStudyGlyphType
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
@@ -68,7 +70,7 @@ internal fun SpeedSwipeStage(
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
     ) {
         Text(
             text = "${session.correctCount} ok · ${session.wrongCount} missed",
@@ -86,16 +88,14 @@ internal fun SpeedSwipeStage(
                 {
                     StudyPlate(
                         elevated = false,
-                        cornerRadius = 20.dp,
+                        cornerRadius = KanaRadii.card,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = next.heroGlyph,
-                                color = palette.inkMuted.copy(alpha = 0.36f),
-                                fontFamily = glyphFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 108.sp,
+                                color = palette.inkMuted.copy(alpha = KanaAlphas.peekCardText),
+                                style = KanaStudyGlyphType.heroXl.copy(fontFamily = glyphFont),
                             )
                         }
                     }
@@ -107,13 +107,13 @@ internal fun SpeedSwipeStage(
         ) {
             FlipCard3D(
                 flipped = flipped,
-                cornerRadius = 20.dp,
+                cornerRadius = KanaRadii.card,
                 onClick = { flipped = !flipped },
                 modifier = Modifier.fillMaxSize(),
                 front = {
                     StudyPlate(
                         elevated = false,
-                        cornerRadius = 20.dp,
+                        cornerRadius = KanaRadii.card,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         Column(
@@ -124,12 +124,9 @@ internal fun SpeedSwipeStage(
                             Text(
                                 text = question.heroGlyph,
                                 color = palette.inkPrimary,
-                                fontFamily = glyphFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 116.sp,
-                                lineHeight = 124.sp,
+                                style = KanaStudyGlyphType.heroXl.copy(fontFamily = glyphFont),
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(KanaSpacing.lg))
                             Text(
                                 text = "Swipe right if instant, left if missed. Tap to flip.",
                                 color = palette.inkSecondary,
@@ -142,7 +139,7 @@ internal fun SpeedSwipeStage(
                 back = {
                     StudyPlate(
                         elevated = true,
-                        cornerRadius = 20.dp,
+                        cornerRadius = KanaRadii.card,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         Column(
@@ -153,21 +150,19 @@ internal fun SpeedSwipeStage(
                             Text(
                                 text = question.heroGlyph,
                                 color = palette.inkSecondary,
-                                fontFamily = glyphFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 64.sp,
+                                style = KanaStudyGlyphType.heroMd.copy(fontFamily = glyphFont),
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(KanaSpacing.smPlus))
                             Text(
                                 text = revealedReading,
-                                color = palette.vermilion,
+                                color = palette.brandInk,
                                 style = KanaType.largeTitle.copy(
                                     fontFamily = ZenMaruFamily,
                                     fontWeight = FontWeight.Black,
                                 ),
                                 textAlign = TextAlign.Center,
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(KanaSpacing.md))
                             Text(
                                 text = "Swipe left for Missed or right for Knew it",
                                 color = palette.inkMuted,
@@ -191,17 +186,17 @@ internal fun ReadingPassageStage(
     val palette = KanaThemeTokens.palette
     val passage = question.passage
     var showEnglish by remember(passage?.id) { mutableStateOf(false) }
-    val innerRadius = concentricRadius(20.dp, 10.dp)
+    val innerRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
 
     Column(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
     ) {
         if (passage != null) {
             StudyPlate(
                 elevated = false,
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(14.dp),
+                cornerRadius = KanaRadii.card,
+                contentPadding = PaddingValues(KanaSpacing.md),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -210,53 +205,47 @@ internal fun ReadingPassageStage(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
                 ) {
-                    Row(
+                    AdaptiveAccessibilityRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = passage.title,
-                                color = palette.inkPrimary,
-                                style = KanaType.headline,
-                            )
-                            Text(
-                                text = passage.setting,
-                                color = palette.inkSecondary,
-                                style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
-                            )
-                        }
-                        val enInteraction = remember { MutableInteractionSource() }
-                        val enPressed by enInteraction.collectIsPressedAsState()
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .iosPressScale(pressed = enPressed)
-                                .clip(CircleShape)
-                                .background(if (showEnglish) palette.indigoSoft else palette.elevatedL2)
-                                .clickable(
-                                    interactionSource = enInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                ) { showEnglish = !showEnglish }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (showEnglish) "Hide EN" else "Show EN",
-                                color = if (showEnglish) palette.indigo else palette.inkSecondary,
-                                style = KanaType.footnote,
-                            )
-                        }
-                    }
+                        horizontalSpacing = KanaSpacing.sm,
+                        verticalSpacing = KanaSpacing.sm,
+                        leadingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
+                                Text(text = passage.title, color = palette.inkPrimary, style = KanaType.headline)
+                                Text(
+                                    text = passage.setting,
+                                    color = palette.inkSecondary,
+                                    style = KanaType.footnote.copy(fontWeight = FontWeight.Normal),
+                                )
+                            }
+                        },
+                        trailingContent = {
+                            val enInteraction = remember { MutableInteractionSource() }
+                            val enPressed by enInteraction.collectIsPressedAsState()
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = KanaSpacing.minTouchTarget, minHeight = KanaSpacing.minTouchTarget)
+                                    .iosPressScale(pressed = enPressed)
+                                    .clip(CircleShape)
+                                    .background(if (showEnglish) palette.indigoSoft else palette.elevatedL2)
+                                    .clickable(
+                                        interactionSource = enInteraction,
+                                        indication = null,
+                                        role = Role.Button,
+                                    ) { showEnglish = !showEnglish }
+                                    .padding(horizontal = KanaSpacing.md),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (showEnglish) "Hide EN" else "Show EN",
+                                    color = if (showEnglish) palette.indigo else palette.inkSecondary,
+                                    style = KanaType.footnote,
+                                )
+                            }
+                        },
+                    )
 
                     passage.lines.forEach { line ->
                         val rubyRaw = remember(line.jp, line.kana) {
@@ -267,8 +256,8 @@ internal fun ReadingPassageStage(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(innerRadius))
                                 .background(palette.elevatedL2)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
+                            verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                         ) {
                             if (!line.speaker.isNullOrBlank()) {
                                 Text(
@@ -280,7 +269,7 @@ internal fun ReadingPassageStage(
                             FuriganaText(
                                 raw = rubyRaw,
                                 showFurigana = showFurigana,
-                                fontSize = 17.sp,
+                                fontSize = KanaStudyGlyphType.rubyInline.fontSize,
                                 color = palette.inkPrimary,
                             )
                             if (showEnglish && line.en.isNotBlank()) {
@@ -298,11 +287,11 @@ internal fun ReadingPassageStage(
 
         StudyPlate(
             elevated = false,
-            cornerRadius = 18.dp,
-            contentPadding = PaddingValues(14.dp),
+            cornerRadius = KanaRadii.card,
+            contentPadding = PaddingValues(KanaSpacing.md),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                 Text(
                     text = question.promptLabel,
                     color = palette.inkSecondary,

@@ -9,14 +9,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.ui.art.MarkerArtRouter
+import app.kana.learn.ui.icons.CandyEmblem
+import app.kana.learn.ui.icons.CandyEmblemKind
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastStageView
+import app.kana.learn.ui.theme.KanaRadii
 import app.kana.learn.ui.theme.KanaThemeTokens
 
 enum class WashiPattern {
@@ -28,7 +31,6 @@ enum class WashiPattern {
  * Pure Apple-minimalist 120Hz base canvas:
  * - Dark mode: true #000000 OLED black
  * - Light mode: calm #FAF9F6 warm paper
- * Zero per-frame full-screen Canvas pattern loops so 120Hz frame times stay well under 8.3ms.
  */
 @Composable
 fun WashiBackground(
@@ -37,19 +39,20 @@ fun WashiBackground(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val backgroundColor = if (palette.isDark) Color(0xFF000000) else Color(0xFFFAF9F6)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundColor),
+            .background(palette.canvas),
         content = content,
     )
 }
 
 /**
- * Routes every KanaAssets drawableName directly to hand-crafted 2D thick-marker Compose Canvas art
- * via MarkerArtRouter (zero bundled AI raster PNGs required).
+ * Routes canonical Kana asset keys to:
+ * - 5 Duolingo-grade Lottie cast rigs ([CastStageView]) for character/avatar keys
+ * - Tier 2 lineless 2.5D [CandyEmblem] vectors for feature & reward badge keys
+ * - Remaining scene illustrations until migrated in Tasks 4 and 5
  */
 @Composable
 fun KanaAssetImage(
@@ -57,7 +60,7 @@ fun KanaAssetImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") contentScale: ContentScale = ContentScale.Crop,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = KanaRadii.keycap,
     lockedSilhouette: Boolean = false,
     @Suppress("UNUSED_PARAMETER") fallbackLabel: String = "",
     alignment: Alignment = Alignment.Center,
@@ -76,11 +79,51 @@ fun KanaAssetImage(
             .then(semanticsMod),
         contentAlignment = alignment,
     ) {
-        MarkerArtRouter(
-            drawableName = canonicalName,
-            lockedSilhouette = lockedSilhouette,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val castMember = mapAssetKeyToCastMember(canonicalName)
+        val candyKind = mapAssetKeyToCandyEmblem(canonicalName)
+        when {
+            castMember != null -> CastStageView(
+                member = castMember,
+                decorative = true,
+                modifier = Modifier.fillMaxSize(),
+            )
+            candyKind != null -> CandyEmblem(
+                kind = candyKind,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+            else -> MarkerArtRouter(
+                drawableName = canonicalName,
+                lockedSilhouette = lockedSilhouette,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
+}
+
+private fun mapAssetKeyToCastMember(key: String): CastMember? = when (key) {
+    KanaAssets.ANIMAL_SHIBA, KanaAssets.ANIMAL_KURAMA, "hachi", "avatar_hachi" -> CastMember.HACHI
+    KanaAssets.ANIMAL_MANEKI, "rei", "avatar_rei" -> CastMember.REI
+    KanaAssets.ANIMAL_TSURU, "mina", "avatar_mina" -> CastMember.MINA
+    "kenji", "avatar_kenji" -> CastMember.KENJI
+    KanaAssets.ANIMAL_TANUKI, "poko", "avatar_poko" -> CastMember.POKO
+    else -> null
+}
+
+private fun mapAssetKeyToCandyEmblem(key: String): CandyEmblemKind? = when {
+    key == KanaAssets.FEAT_KANJI_BLOCK -> CandyEmblemKind.KANJI_BLOCK
+    key == KanaAssets.FEAT_GRAMMAR_BRIDGE -> CandyEmblemKind.GRAMMAR_BRIDGE
+    key == KanaAssets.FEAT_SPEED_BELL -> CandyEmblemKind.SPEED_BELL
+    key == KanaAssets.FEAT_DECK_BOX -> CandyEmblemKind.DECK_BOX
+    key == KanaAssets.FEAT_LOOKALIKE_MIRROR -> CandyEmblemKind.LOOKALIKE_MIRROR
+    key == KanaAssets.FEAT_AUDIO_BELL -> CandyEmblemKind.GEM
+    key == "badge3d_streak_3" || key == "badge3d_streak_7" -> CandyEmblemKind.FLAME
+    key == "badge3d_hiragana_gate" -> CandyEmblemKind.TORII_GATE
+    key == "badge3d_lookalike_sniper" -> CandyEmblemKind.LOOKALIKE_MIRROR
+    key == "badge3d_sub_2s" -> CandyEmblemKind.SPEED_BELL
+    key == "badge3d_first_hanko" || key == "badge3d_mature_100" -> CandyEmblemKind.CHEST
+    key.startsWith("badge3d_") -> CandyEmblemKind.CROWN
+    key.startsWith("rank3d_") -> CandyEmblemKind.GEM
+    else -> null
 }

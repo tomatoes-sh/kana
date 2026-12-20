@@ -692,8 +692,8 @@ class KanaViewModelLessonOps(private val vm: KanaViewModel) {
                         vm.db.saveSettings(cur.copy(katakanaUnlocked = true))
                         earnBadge("hiragana_gate")
                         milestoneDrawable = KanaAssets.UNLOCK_KATAKANA
-                        milestoneTitle = "Katakana Gate Open"
-                        milestoneBody = "${eval.scorePct.toInt()}% at ${String.format(Locale.US, "%.1fs", eval.medianMs / 1000.0)} median. Katakana units are now unlocked."
+                        milestoneTitle = "Katakana gate open"
+                        milestoneBody = "${eval.scorePct.toInt()}% at ${String.format(Locale.US, "%.1fs", eval.medianMs / 1000.0)} median. Katakana units are now open."
                     }
                 }
 

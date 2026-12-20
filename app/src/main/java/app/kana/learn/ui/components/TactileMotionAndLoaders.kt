@@ -48,8 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.ZenMaruFamily
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -78,7 +78,7 @@ fun DraggableCardSwap(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
@@ -342,7 +342,7 @@ fun MochiInkLoader(
     size: Dp = 56.dp,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
 
     val phase = if (reduceMotion) {
         0.5f
@@ -439,7 +439,7 @@ fun WarmShimmerPlate(
     cornerRadius: Dp = 18.dp,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
 
     val shift = if (reduceMotion) {
         0.5f

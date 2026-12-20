@@ -10,29 +10,34 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kana.learn.audio.FoleySound
 import app.kana.learn.audio.HapticCue
+import app.kana.learn.engine.SmartStudyPlanner
 import app.kana.learn.model.*
+import app.kana.learn.sync.SyncStatus
 import app.kana.learn.ui.capsules.CapsuleShelfSheet
 import app.kana.learn.ui.components.*
 import app.kana.learn.ui.glass.GlassSearchMorphBar
 import app.kana.learn.ui.home.HomeScreen
+import app.kana.learn.ui.home.HomeSkeletonView
 import app.kana.learn.ui.home.TrackSwitcherSheet
 import app.kana.learn.ui.lesson.GrammarGuideSheet
 import app.kana.learn.ui.lesson.LessonScreen
 import app.kana.learn.ui.library.*
+import app.kana.learn.ui.onboarding.AuthGateScreen
 import app.kana.learn.ui.onboarding.DiagnosticSummaryView
 import app.kana.learn.ui.onboarding.OnboardingScreen
 import app.kana.learn.ui.path.MilestoneUnlockDialog
 import app.kana.learn.ui.path.PathScreen
 import app.kana.learn.ui.review.ReviewScreen
 import app.kana.learn.ui.settings.SettingsSheet
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaMotion
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaTheme
-import app.kana.learn.ui.theme.LocalReduceMotion
 
-private enum class RootDestination { LOADING, ONBOARDING, DIAGNOSTIC, MAIN, LESSON }
+private enum class RootDestination { LOADING, AUTH_GATE, ONBOARDING, DIAGNOSTIC, MAIN, LESSON }
 
 @Composable
 fun KanaAppRoot(
@@ -40,6 +45,7 @@ fun KanaAppRoot(
     onExportJsonClick: () -> Unit,
     onImportJsonClick: () -> Unit,
     onImportApkgClick: () -> Unit,
+    onSignInWithGoogleClick: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSplash by remember { mutableStateOf(true) }
@@ -50,10 +56,13 @@ fun KanaAppRoot(
     var retainedDiagnostic by remember { mutableStateOf(state.lastDiagnostic) }
     if (state.lastDiagnostic != null) retainedDiagnostic = state.lastDiagnostic
 
+    val stayOnAuthGate = !state.settings.onboardingDone && !state.settings.authPromptSeen &&
+        (state.cloudSync.user == null || state.cloudSync.signInInProgress || state.cloudSync.status == SyncStatus.SYNCING)
     val destination = when {
         state.isLoading -> RootDestination.LOADING
         state.activeLesson != null -> RootDestination.LESSON
         state.lastDiagnostic != null -> RootDestination.DIAGNOSTIC
+        stayOnAuthGate -> RootDestination.AUTH_GATE
         !state.settings.onboardingDone -> RootDestination.ONBOARDING
         else -> RootDestination.MAIN
     }
@@ -64,7 +73,7 @@ fun KanaAppRoot(
     }
 
     KanaTheme(darkTheme = darkTheme, handwritingFont = state.settings.handwritingFont, reduceMotion = state.settings.reduceMotion) {
-        val reduceMotion = LocalReduceMotion.current
+        val reduceMotion = rememberEffectiveReduceMotion()
 
         BackHandler(enabled = state.activeLesson != null) { viewModel.closeLesson() }
         BackHandler(enabled = state.activeLesson == null && state.lastDiagnostic != null) { viewModel.dismissDiagnosticSummary() }
@@ -76,26 +85,27 @@ fun KanaAppRoot(
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     if (reduceMotion) {
-                        fadeIn(tween(180)) togetherWith fadeOut(tween(160))
+                        fadeIn(tween(KanaMotion.ROUTE_ENTER_MS)) togetherWith fadeOut(tween(KanaMotion.ROUTE_EXIT_MS))
                     } else when {
                         targetState == RootDestination.LESSON ->
-                            (scaleIn(animationSpec = KanaSprings.snappySpec(), initialScale = 0.92f) + fadeIn(tween(180))) togetherWith
-                                (scaleOut(animationSpec = KanaSprings.smoothSpec(), targetScale = 0.97f) + fadeOut(tween(150)))
+                            (scaleIn(animationSpec = KanaSprings.snappySpec(), initialScale = KanaMotion.SCALE_LESSON_ENTER) + fadeIn(tween(KanaMotion.ROUTE_ENTER_MS))) togetherWith
+                                (scaleOut(animationSpec = KanaSprings.smoothSpec(), targetScale = KanaMotion.SCALE_ROUTE_BACKDROP) + fadeOut(tween(KanaMotion.CROSS_FADE_MS)))
                         initialState == RootDestination.LESSON ->
-                            (scaleIn(animationSpec = KanaSprings.smoothSpec(), initialScale = 0.96f) + fadeIn(tween(180))) togetherWith
-                                (scaleOut(animationSpec = KanaSprings.snappySpec(), targetScale = 0.94f) + fadeOut(tween(160)))
+                            (scaleIn(animationSpec = KanaSprings.smoothSpec(), initialScale = KanaMotion.SCALE_ROUTE_RESUME) + fadeIn(tween(KanaMotion.ROUTE_ENTER_MS))) togetherWith
+                                (scaleOut(animationSpec = KanaSprings.snappySpec(), targetScale = KanaMotion.SCALE_LESSON_EXIT) + fadeOut(tween(KanaMotion.ROUTE_EXIT_MS)))
                         else ->
-                            (scaleIn(animationSpec = KanaSprings.smoothSpec(), initialScale = 0.97f) + fadeIn(tween(200))) togetherWith fadeOut(tween(150))
+                            (scaleIn(animationSpec = KanaSprings.smoothSpec(), initialScale = KanaMotion.SCALE_ROUTE_BACKDROP) + fadeIn(tween(KanaMotion.ROUTE_FADE_MS))) togetherWith fadeOut(tween(KanaMotion.CROSS_FADE_MS))
                     }
                 },
                 label = "rootRouteTransition",
             ) { target ->
                 when (target) {
-                    RootDestination.LOADING -> WashiBackground(modifier = Modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            MochiInkLoader(label = "Preparing study cards...")
-                        }
-                    }
+                    RootDestination.LOADING -> HomeSkeletonView(modifier = Modifier.fillMaxSize())
+                    RootDestination.AUTH_GATE -> AuthGateScreen(
+                        cloudSync = state.cloudSync,
+                        onContinueWithGoogle = onSignInWithGoogleClick,
+                        onContinueOffline = viewModel::continueOfflineFromAuthGate,
+                    )
                     RootDestination.LESSON -> (state.activeLesson ?: retainedLesson)?.let { session ->
                         LessonScreen(
                             session = session, companion = state.companion,
@@ -112,6 +122,7 @@ fun KanaAppRoot(
                             onCompletePairMatch = viewModel::completePairMatch, onTapSentenceTile = viewModel::tapSentenceTile,
                             onRemoveSentenceTile = viewModel::removeSentenceTile, onClearSentenceTiles = viewModel::clearSentenceTiles,
                             onSubmitSentenceBuild = viewModel::submitSentenceBuild, onCompleteStrokeTrace = viewModel::completeStrokeTrace,
+                            repo = viewModel.repo, confusions = state.confusions,
                         )
                     }
                     RootDestination.DIAGNOSTIC -> (state.lastDiagnostic ?: retainedDiagnostic)?.let { summary ->
@@ -134,7 +145,7 @@ fun KanaAppRoot(
                 }
             }
 
-            RootModalSheets(viewModel, state, showTrackSheet, { showTrackSheet = false }, onExportJsonClick, onImportJsonClick, onImportApkgClick)
+            RootModalSheets(viewModel, state, showTrackSheet, { showTrackSheet = false }, onExportJsonClick, onImportJsonClick, onImportApkgClick, onSignInWithGoogleClick)
 
             if (showSplash) KanaSplashReveal(visible = true, onFinished = { showSplash = false })
         }
@@ -142,13 +153,9 @@ fun KanaAppRoot(
 }
 
 @Composable
-private fun MainScaffoldShell(
-    viewModel: KanaViewModel,
-    state: AppUiState,
-    onOpenTrackSheet: () -> Unit,
-) {
-    val reduceMotion = LocalReduceMotion.current
-    val tabShiftPx = with(LocalDensity.current) { 20.dp.roundToPx() }
+private fun MainScaffoldShell(viewModel: KanaViewModel, state: AppUiState, onOpenTrackSheet: () -> Unit) {
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val tabShiftPx = with(LocalDensity.current) { KanaSpacing.xl.roundToPx() }
 
     WashiBackground(modifier = Modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -157,86 +164,75 @@ private fun MainScaffoldShell(
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     if (reduceMotion) {
-                        fadeIn(tween(180)) togetherWith fadeOut(tween(160))
+                        fadeIn(tween(KanaMotion.ROUTE_ENTER_MS)) togetherWith fadeOut(tween(KanaMotion.ROUTE_EXIT_MS))
                     } else {
                         val right = targetState.ordinal >= initialState.ordinal
                         val enterShift = if (right) tabShiftPx else -tabShiftPx
                         val exitShift = if (right) -tabShiftPx else tabShiftPx
                         (slideInHorizontally(KanaSprings.snappyIntOffset()) { enterShift } +
-                            scaleIn(animationSpec = KanaSprings.snappySpec(), initialScale = 0.985f) + fadeIn(tween(170))) togetherWith
+                            scaleIn(animationSpec = KanaSprings.snappySpec(), initialScale = KanaMotion.SCALE_TAB_SUBTLE) + fadeIn(tween(KanaMotion.TAB_ENTER_MS))) togetherWith
                             (slideOutHorizontally(KanaSprings.smoothIntOffset()) { exitShift } +
-                                scaleOut(animationSpec = KanaSprings.smoothSpec(), targetScale = 0.985f) + fadeOut(tween(130)))
+                                scaleOut(animationSpec = KanaSprings.smoothSpec(), targetScale = KanaMotion.SCALE_TAB_SUBTLE) + fadeOut(tween(KanaMotion.TAB_EXIT_MS)))
                     }
                 },
                 label = "mainTabTransition",
             ) { tab ->
                 when (tab) {
-                    NavTab.HOME -> HomeScreen(
-                        state = state,
-                        todayUnit = viewModel.buildTodayUnitUi(),
-                        onOpenTrackSwitcher = onOpenTrackSheet,
-                        onOpenCapsules = { viewModel.setShowCapsules(true) },
-                        onOpenSettings = { viewModel.setShowSettings(true) },
-                        onStartTodayUnit = viewModel::startUnit,
-                        onPlayAudio = { key -> viewModel.playAudio(key) },
-                        onOpenReview = { viewModel.selectTab(NavTab.REVIEW) },
-                        onOpenCoreDeck = { viewModel.selectReviewDeck("core2k6k"); viewModel.selectTab(NavTab.REVIEW) },
-                        onOpenKanjiLibrary = { viewModel.selectTab(NavTab.LIBRARY) },
-                        onOpenGrammarLibrary = { viewModel.selectTab(NavTab.LIBRARY) },
-                        onStartSpeedRound = viewModel::startSpeedRound,
-                        onStartLeechDrill = { viewModel.startLeechDrill() },
-                        onTickHaptic = { viewModel.playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK) },
-                    )
+                    NavTab.HOME -> {
+                        val todayUnit = viewModel.buildTodayUnitUi()
+                        val focusPlan = SmartStudyPlanner.buildDailyFocusPlan(
+                            dueKanaCount = state.dueKanaCount, dueDeckCount = state.dueDeckCount,
+                            leechCharIds = state.leechCharIds, confusions = state.confusions,
+                            nextUnitNumber = todayUnit.unitNumber, nextUnitTitle = todayUnit.title,
+                            estimatedMinutes = todayUnit.estimatedMinutes, repo = viewModel.repo,
+                            preferredSpeakerId = state.companion.id,
+                        )
+                        HomeScreen(
+                            state = state, todayUnit = todayUnit, focusPlan = focusPlan,
+                            onOpenTrackSwitcher = onOpenTrackSheet, onOpenCapsules = { viewModel.setShowCapsules(true) },
+                            onOpenSettings = { viewModel.setShowSettings(true) }, onStartTodayUnit = viewModel::startUnit,
+                            onPlayAudio = { key -> viewModel.playAudio(key) }, onOpenReview = { viewModel.selectTab(NavTab.REVIEW) },
+                            onOpenCoreDeck = { viewModel.selectReviewDeck("core2k6k"); viewModel.selectTab(NavTab.REVIEW) },
+                            onOpenKanjiLibrary = { viewModel.selectTab(NavTab.LIBRARY) },
+                            onOpenGrammarLibrary = { viewModel.selectTab(NavTab.LIBRARY) },
+                            onStartSpeedRound = viewModel::startSpeedRound, onStartLeechDrill = { viewModel.startLeechDrill() },
+                            onTickHaptic = { viewModel.playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK) },
+                        )
+                    }
                     NavTab.PATH -> {
                         val activeTrack = StudyTrack.fromCode(state.settings.activeTrack)
                         val (chapters, done, total) = viewModel.buildPathChapters()
                         PathScreen(
-                            activeTrack = activeTrack,
-                            chapters = chapters,
-                            completedUnitsInTrack = done,
-                            totalUnitsInTrack = total,
-                            gateStatus = state.gateStatus,
-                            onOpenTrackSwitcher = onOpenTrackSheet,
-                            onStartUnit = viewModel::startUnit,
+                            activeTrack = activeTrack, chapters = chapters, completedUnitsInTrack = done,
+                            totalUnitsInTrack = total, gateStatus = state.gateStatus,
+                            onOpenTrackSwitcher = onOpenTrackSheet, onStartUnit = viewModel::startUnit,
                             onStartKatakanaGate = { viewModel.startKatakanaGate(allowSkip = false) },
                             onStartDiagnosticSkipCheck = viewModel::startDiagnostic,
                             onTickHaptic = { viewModel.playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK) },
                         )
                     }
                     NavTab.REVIEW -> ReviewScreen(
-                        state = state.reviewState,
-                        audioAutoPlay = state.settings.audioAutoPlay,
-                        slowAudioDefault = state.settings.slowAudioDefault,
-                        onSelectDeck = viewModel::selectReviewDeck,
-                        onRevealAnswer = viewModel::revealReviewCard,
-                        onGradeCard = viewModel::gradeCurrentReviewCard,
-                        onUndo = viewModel::undoLastReview,
-                        onBuryCard = viewModel::buryCurrentCard,
-                        onSuspendCard = viewModel::suspendCurrentCard,
-                        onSetFlag = viewModel::setCurrentCardFlag,
+                        state = state.reviewState, audioAutoPlay = state.settings.audioAutoPlay,
+                        slowAudioDefault = state.settings.slowAudioDefault, onSelectDeck = viewModel::selectReviewDeck,
+                        onRevealAnswer = viewModel::revealReviewCard, onGradeCard = viewModel::gradeCurrentReviewCard,
+                        onUndo = viewModel::undoLastReview, onBuryCard = viewModel::buryCurrentCard,
+                        onSuspendCard = viewModel::suspendCurrentCard, onSetFlag = viewModel::setCurrentCardFlag,
                         onToggleFurigana = viewModel::toggleReviewFurigana,
                         onOpenStats = { viewModel.setShowReviewStats(true) },
                         onDismissStats = { viewModel.setShowReviewStats(false) },
                         onPlayAudio = { key, slow -> viewModel.playAudio(key, slow) },
-                        onOpenPath = { viewModel.selectTab(NavTab.PATH) },
-                        onStartSpeedRound = viewModel::startSpeedRound,
-                        onStudyAheadNow = viewModel::studyAheadNow,
-                        onClearUndoToast = viewModel::clearUndoToast,
+                        onOpenPath = { viewModel.selectTab(NavTab.PATH) }, onStartSpeedRound = viewModel::startSpeedRound,
+                        onStudyAheadNow = viewModel::studyAheadNow, onClearUndoToast = viewModel::clearUndoToast,
                     )
                     NavTab.LIBRARY -> LibraryScreen(
-                        allKanji = viewModel.repo.jlptBundle.kanji,
-                        allGrammar = viewModel.repo.jlptBundle.grammar,
-                        clusters = viewModel.repo.kanaCatalog.clusters,
-                        kanaById = viewModel.repo.kanaById,
-                        hiraganaChars = viewModel.repo.kanaCatalog.hiragana,
-                        katakanaChars = viewModel.repo.kanaCatalog.katakana,
-                        masteryByCharId = state.masteryByCharId,
-                        confusions = state.confusions,
-                        katakanaUnlocked = state.settings.katakanaUnlocked,
-                        onSelectKanji = viewModel::openKanjiDetail,
-                        onSelectGrammar = viewModel::openGrammarDetail,
-                        onSelectKana = viewModel::openKanaDetail,
+                        allKanji = viewModel.repo.jlptBundle.kanji, allGrammar = viewModel.repo.jlptBundle.grammar,
+                        clusters = viewModel.repo.kanaCatalog.clusters, kanaById = viewModel.repo.kanaById,
+                        hiraganaChars = viewModel.repo.kanaCatalog.hiragana, katakanaChars = viewModel.repo.kanaCatalog.katakana,
+                        masteryByCharId = state.masteryByCharId, confusions = state.confusions,
+                        katakanaUnlocked = state.settings.katakanaUnlocked, onSelectKanji = viewModel::openKanjiDetail,
+                        onSelectGrammar = viewModel::openGrammarDetail, onSelectKana = viewModel::openKanaDetail,
                         onDrillPair = { shownId, _ -> viewModel.startLeechDrill(shownId) },
+                        onStartSpeedCheck = viewModel::startSpeedRound,
                         onOpenGlobalSearch = { viewModel.setShowGlobalSearch(true) },
                     )
                 }
@@ -244,8 +240,8 @@ private fun MainScaffoldShell(
 
             AnimatedVisibility(
                 visible = state.showGlobalSearchSheet,
-                enter = if (reduceMotion) fadeIn(tween(180)) else fadeIn(tween(180)) + slideInVertically(KanaSprings.smoothIntOffset()) { it / 16 },
-                exit = if (reduceMotion) fadeOut(tween(150)) else fadeOut(tween(140)) + slideOutVertically(KanaSprings.smoothIntOffset()) { it / 16 },
+                enter = if (reduceMotion) fadeIn(tween(KanaMotion.ROUTE_ENTER_MS)) else fadeIn(tween(KanaMotion.ROUTE_ENTER_MS)) + slideInVertically(KanaSprings.smoothIntOffset()) { it / KanaMotion.SEARCH_SLIDE_DIVISOR },
+                exit = if (reduceMotion) fadeOut(tween(KanaMotion.CROSS_FADE_MS)) else fadeOut(tween(KanaMotion.SEARCH_EXIT_MS)) + slideOutVertically(KanaSprings.smoothIntOffset()) { it / KanaMotion.SEARCH_SLIDE_DIVISOR },
             ) {
                 GlobalSearchOverlay(
                     query = state.globalSearchQuery,
@@ -276,32 +272,22 @@ private fun MainScaffoldShell(
 
 @Composable
 private fun RootModalSheets(
-    viewModel: KanaViewModel,
-    state: AppUiState,
-    showTrackSheet: Boolean,
-    onDismissTrackSheet: () -> Unit,
-    onExportJsonClick: () -> Unit,
-    onImportJsonClick: () -> Unit,
-    onImportApkgClick: () -> Unit,
+    viewModel: KanaViewModel, state: AppUiState, showTrackSheet: Boolean, onDismissTrackSheet: () -> Unit,
+    onExportJsonClick: () -> Unit, onImportJsonClick: () -> Unit, onImportApkgClick: () -> Unit, onSignInWithGoogleClick: () -> Unit,
 ) {
     if (showTrackSheet && !state.isLoading) {
         TrackSwitcherSheet(
-            activeTrackCode = state.settings.activeTrack,
-            jlptTracks = viewModel.repo.jlptBundle.tracks,
+            activeTrackCode = state.settings.activeTrack, jlptTracks = viewModel.repo.jlptBundle.tracks,
             completedByTrack = viewModel.completedByTrackMap(),
             onSelectTrack = { track -> onDismissTrackSheet(); viewModel.selectTrack(track) },
-            onDismiss = onDismissTrackSheet,
-            darumaEyesByTrack = state.settings.darumaEyesByTrack,
+            onDismiss = onDismissTrackSheet, darumaEyesByTrack = state.settings.darumaEyesByTrack,
         )
     }
     if (state.showCapsuleSheet) {
         CapsuleShelfSheet(
-            activeTrack = StudyTrack.fromCode(state.settings.activeTrack),
-            streakDays = state.settings.streakDays,
-            completedUnitCount = state.completedUnitIds.size,
-            unlockedBadgeIds = state.unlockedBadgeIds,
-            unlockedStickers = state.unlockedStickers,
-            darumaEyesByTrack = state.settings.darumaEyesByTrack,
+            activeTrack = StudyTrack.fromCode(state.settings.activeTrack), streakDays = state.settings.streakDays,
+            completedUnitCount = state.completedUnitIds.size, unlockedBadgeIds = state.unlockedBadgeIds,
+            unlockedStickers = state.unlockedStickers, darumaEyesByTrack = state.settings.darumaEyesByTrack,
             onDismiss = { viewModel.setShowCapsules(false) },
         )
     }
@@ -326,6 +312,9 @@ private fun RootModalSheets(
             onTickHaptic = { viewModel.playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK) },
             onExportJsonBackup = onExportJsonClick, onImportJsonBackup = onImportJsonClick, onImportApkgDeck = onImportApkgClick,
             onRunDiagnostic = viewModel::startDiagnostic, onResetProgress = viewModel::resetAllProgress,
+            cloudSync = state.cloudSync, onSignInWithGoogle = onSignInWithGoogleClick,
+            onSyncNow = viewModel::syncCloudNow, onSignOut = viewModel::signOutGoogle,
+            onDeleteAccount = viewModel::deleteCloudAccount,
         )
     }
     state.activeGrammarDetail?.let { g ->

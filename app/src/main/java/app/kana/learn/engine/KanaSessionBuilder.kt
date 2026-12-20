@@ -93,7 +93,7 @@ object KanaSessionBuilder {
         }
         return LessonSessionState(
             mode = LessonMode.DIAGNOSTIC,
-            title = "Kana Diagnostic",
+            title = "Kana diagnostic",
             subtitle = "30 shuffled prompts with no mid-test hints",
             questions = questions,
         )
@@ -181,7 +181,7 @@ object KanaSessionBuilder {
         } else {
             KanaQuestionFactory.sampleWeightedUnitChars(unitChars, max(4, unit.exerciseCount / 2), masteryMap, confusions, rng)
         }
-        val step1Questions = step1Pool.mapIndexed { idx, ch ->
+        val step1QuestionsBase = step1Pool.mapIndexed { idx, ch ->
             val kind = step1Formats[idx % step1Formats.size]
             KanaQuestionFactory.buildQuestionForChar(
                 char = ch,
@@ -192,6 +192,12 @@ object KanaSessionBuilder {
                 rng = rng,
             )
         }
+
+        // Empirical personal confusion injection: surface up to 2 real lookalike mix-ups
+        // in Step 1 as targeted CONTRAST_PAIR traps + ensure a delayed recall check in Step 2.
+        val personalConfusions = selectPersonalConfusionsForUnit(unit, unitChars, repo, confusions)
+        val step1Questions = injectEmpiricalContrastTraps(step1QuestionsBase, personalConfusions, repo, confusions, rng)
+        val injectedShownChars = personalConfusions.mapNotNull { repo.kanaById[it.shownId] }
 
         // 3. Rapid 4x2 Pair Match (breaks chart-order dependence & widens Step 1 -> Step 2 gap)
         val pairMatchQuestion = if (unitChars.size >= 2) {
@@ -204,11 +210,16 @@ object KanaSessionBuilder {
         // Guarantee BOTH >= 3 questions between Check A & Check B AND zero gojuon 3-runs.
         val rawStep2 = if (introChars.isNotEmpty()) {
             val extraStep2 = unitChars.filter { ch -> introChars.none { it.id == ch.id } }
-            (introChars + AntiSerialShuffler.fisherYates(extraStep2, rng)).take(max(3, introChars.size))
+            (introChars + injectedShownChars + AntiSerialShuffler.fisherYates(extraStep2, rng))
+                .distinctBy { it.id }
+                .take(max(3, introChars.size + min(1, injectedShownChars.size)))
         } else {
-            KanaQuestionFactory.sampleWeightedUnitChars(unitChars, 4, masteryMap, confusions, rng)
+            (injectedShownChars + KanaQuestionFactory.sampleWeightedUnitChars(unitChars, 4, masteryMap, confusions, rng))
+                .distinctBy { it.id }
+                .take(max(4, injectedShownChars.size + 2))
         }
-        val step2TargetChars = orderStep2WithSeparation(rawStep2, step1Pool, hasPairMatch = pairMatchQuestion != null, rng = rng)
+        val effectiveStep1Chars = step1Questions.mapNotNull { q -> q.targetCharId?.let(repo.kanaById::get) }
+        val step2TargetChars = orderStep2WithSeparation(rawStep2, effectiveStep1Chars, hasPairMatch = pairMatchQuestion != null, rng = rng)
 
         var strokeTraceUsed = 0
         val maxStrokeTraces = if (drillFocus == "cluster") 2 else 1
@@ -313,7 +324,7 @@ object KanaSessionBuilder {
     fun buildSpeedSwipeSession(
         repo: CurriculumRepository,
         charIds: List<String>,
-        title: String = "60s Speed Round",
+        title: String = "60s speed round",
         rng: Random = Random.Default,
     ): LessonSessionState {
         val chars = charIds.mapNotNull { repo.kanaById[it] }
@@ -339,7 +350,7 @@ object KanaSessionBuilder {
         val target = repo.kanaById[normalizedId]
             ?: return LessonSessionState(
                 LessonMode.LEECH_DRILL,
-                "Twin Mix-up Drill",
+                "Twin mix-up drill",
                 "Spot subtle stroke differences against lookalikes",
             )
         val empirical = KanaQuestionFactory.empiricalConfusionsFor(normalizedId, confusions)
@@ -358,7 +369,7 @@ object KanaSessionBuilder {
         // ZERO SPOILER: never place the target answer glyph or reading in title or subtitle.
         return LessonSessionState(
             mode = LessonMode.LEECH_DRILL,
-            title = "Twin Mix-up Drill",
+            title = "Twin mix-up drill",
             subtitle = "Spot subtle stroke differences against lookalikes",
             questions = sequence.mapIndexed { idx, ch ->
                 KanaQuestionFactory.buildQuestionForChar(ch, formats[idx % formats.size], repo, confusions, rng = rng)
@@ -388,7 +399,7 @@ object KanaSessionBuilder {
         val unlockedGateIds = gateChars.map { it.id }.toSet()
         val gateWords = AntiSerialShuffler.fisherYates(repo.getUnlockedWords(unlockedGateIds, script.id), rng).take(8)
         val wordQuestions = gateWords.map { KanaQuestionFactory.buildWordReadingQuestion(it, "Gate word check") }
-        val label = if (script == ScriptType.HIRAGANA) "Katakana Unlock Gate" else "Cross-Script Unlock Gate"
+        val label = if (script == ScriptType.HIRAGANA) "Katakana gate check" else "Cross-script gate check"
         return LessonSessionState(
             mode = LessonMode.KATAKANA_GATE,
             title = label,
@@ -474,8 +485,8 @@ object KanaSessionBuilder {
     }
 
     /**
-     * Final safety pass ensuring no cross-phase boundary ever forms a 3-item ascending
-     * gojuon run while keeping STUDY_INTRO strictly before Step 1 and Step 1 strictly before Step 2.
+     * Final safety pass ensuring no boundary or mid-phase 3-item ascending gojuon run
+     * survives while strictly keeping STUDY_INTRO -> Step 1 -> PAIR_MATCH -> Step 2 order.
      */
     private fun repairBoundaryGojuonRuns(
         questions: List<LessonQuestion>,
@@ -487,28 +498,157 @@ object KanaSessionBuilder {
         val step2Start = if (pairIdx < result.size) pairIdx + 1 else result.size
         val step2End = result.indexOfLast { it.targetCharId != null }.let { if (it < step2Start) step2Start else it + 1 }
 
-        for (attempt in 0 until 12) {
-            val seq = result.mapNotNull { it.targetCharId?.let(repo.kanaById::get) }
-            if (seq.size < 3 || (!AntiSerialShuffler.isAscendingGojuonOrder(seq) && !AntiSerialShuffler.hasGojuonRun(seq, 3))) {
-                return result
+        fun phaseRangeFor(index: Int): IntRange? = when {
+            index in 0 until firstNonIntro -> 0 until firstNonIntro
+            index in firstNonIntro until pairIdx -> firstNonIntro until pairIdx
+            index in step2Start until step2End -> step2Start until step2End
+            else -> null
+        }
+
+        fun countGojuonRuns(list: List<LessonQuestion>): Int {
+            val chars = list.mapNotNull { it.targetCharId?.let(repo.kanaById::get) }
+            if (chars.size < 3) return 0
+            var runs = 0
+            for (i in 0..chars.size - 3) {
+                if (chars[i].gojuonIndex < chars[i + 1].gojuonIndex && chars[i + 1].gojuonIndex < chars[i + 2].gojuonIndex) {
+                    runs++
+                }
             }
-            when (attempt % 3) {
-                0 -> if (firstNonIntro >= 2) {
-                    result.subList(0, firstNonIntro).reverse()
+            return runs
+        }
+
+        fun preservesMinStepGap(list: List<LessonQuestion>): Boolean {
+            val seen = hashMapOf<String, Int>()
+            list.forEachIndexed { idx, q ->
+                val cid = q.targetCharId ?: return@forEachIndexed
+                if (q.kind == ExerciseKind.STUDY_INTRO) return@forEachIndexed
+                val prev = seen[cid]
+                if (prev != null && idx - prev < 3) return false
+                seen[cid] = idx
+            }
+            return true
+        }
+
+        repeat(24) {
+            val charPositions = result.mapIndexedNotNull { idx, q ->
+                q.targetCharId?.let(repo.kanaById::get)?.let { idx to it }
+            }
+            if (charPositions.size < 3) return result
+
+            var badTriplet: Triple<Int, Int, Int>? = null
+            for (k in 0..charPositions.size - 3) {
+                val (i0, c0) = charPositions[k]
+                val (i1, c1) = charPositions[k + 1]
+                val (i2, c2) = charPositions[k + 2]
+                if (c0.gojuonIndex < c1.gojuonIndex && c1.gojuonIndex < c2.gojuonIndex) {
+                    badTriplet = Triple(i0, i1, i2)
+                    break
                 }
-                1 -> if (pairIdx - firstNonIntro >= 2) {
-                    val tmp = result[firstNonIntro]
-                    result[firstNonIntro] = result[pairIdx - 1]
-                    result[pairIdx - 1] = tmp
+            }
+            if (badTriplet == null) return result
+
+            val currentRuns = countGojuonRuns(result)
+            var improved = false
+            val candidates = listOf(badTriplet.second, badTriplet.third, badTriplet.first)
+            for (pivot in candidates) {
+                val range = phaseRangeFor(pivot) ?: continue
+                for (partner in range) {
+                    if (partner == pivot || result[partner].targetCharId == null) continue
+                    val tmp = result[pivot]
+                    result[pivot] = result[partner]
+                    result[partner] = tmp
+                    if (countGojuonRuns(result) < currentRuns && preservesMinStepGap(result)) {
+                        improved = true
+                        break
+                    }
+                    // Revert non-improving swap
+                    result[partner] = result[pivot]
+                    result[pivot] = tmp
                 }
-                else -> if (step2End - step2Start >= 2) {
-                    val tmp = result[step2Start]
-                    result[step2Start] = result[step2End - 1]
-                    result[step2End - 1] = tmp
+                if (improved) break
+            }
+            if (!improved) {
+                // Fallback: swap the pair inside the same phase to break monotonic order
+                val (i0, i1, i2) = badTriplet
+                val r1 = phaseRangeFor(i1)
+                if (r1 != null && i2 in r1) {
+                    val tmp = result[i1]
+                    result[i1] = result[i2]
+                    result[i2] = tmp
+                } else if (r1 != null && i0 in r1) {
+                    val tmp = result[i0]
+                    result[i0] = result[i1]
+                    result[i1] = tmp
+                } else {
+                    return result
                 }
             }
         }
         return result
+    }
+
+    private fun selectPersonalConfusionsForUnit(
+        unit: KanaPathUnit,
+        unitChars: List<KanaChar>,
+        repo: CurriculumRepository,
+        confusions: List<ConfusionEntry>,
+    ): List<ConfusionEntry> {
+        if (confusions.isEmpty()) return emptyList()
+        val unitIds = unitChars.map { it.id }.toSet()
+        val valid = confusions
+            .filter { c ->
+                val shown = repo.kanaById[c.shownId]
+                val picked = repo.kanaById[c.pickedId]
+                c.count >= 1 &&
+                    c.shownId != c.pickedId &&
+                    shown != null &&
+                    picked != null &&
+                    shown.romaji != picked.romaji &&
+                    (unit.script == "cross" || (shown.script == unit.script && picked.script == unit.script))
+            }
+            .sortedByDescending { it.count }
+
+        val inUnit = valid.filter { it.shownId in unitIds }
+        val crossUnitRepeat = valid.filter { it.shownId !in unitIds && it.count >= 2 }
+        return (inUnit + crossUnitRepeat).distinctBy { it.shownId }.take(2)
+    }
+
+    private fun injectEmpiricalContrastTraps(
+        baseStep1: List<LessonQuestion>,
+        personalConfusions: List<ConfusionEntry>,
+        repo: CurriculumRepository,
+        allConfusions: List<ConfusionEntry>,
+        rng: Random,
+    ): List<LessonQuestion> {
+        if (personalConfusions.isEmpty()) return baseStep1
+        val out = baseStep1.toMutableList()
+        for (entry in personalConfusions) {
+            val shown = repo.kanaById[entry.shownId] ?: continue
+            val alreadyContrast = out.any {
+                it.kind == ExerciseKind.CONTRAST_PAIR &&
+                    it.targetCharId == shown.id &&
+                    it.options.any { opt -> opt.glyphId == entry.pickedId }
+            }
+            if (alreadyContrast) continue
+            val trap = KanaQuestionFactory.buildQuestionForChar(
+                char = shown,
+                kind = ExerciseKind.CONTRAST_PAIR,
+                repo = repo,
+                confusions = allConfusions,
+                priorityDistractorIds = listOf(entry.pickedId),
+                promptLabelOverride = "Watch the lookalike: which is ${shown.romaji}?",
+                speakerIdOverride = "poko",
+                rng = rng,
+            )
+            val replaceIdx = out.indexOfFirst { it.targetCharId == shown.id && it.kind != ExerciseKind.CONTRAST_PAIR }
+            if (replaceIdx >= 0) {
+                out[replaceIdx] = trap
+            } else {
+                // Insert early in Step 1 so delayed Step 2 recall keeps >= 3 question separation
+                out.add(0, trap)
+            }
+        }
+        return out
     }
 
     private fun buildMinimalPairMap(minimalPairs: List<List<String>>?): Map<String, List<String>> {

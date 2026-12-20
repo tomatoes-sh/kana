@@ -24,8 +24,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
@@ -49,8 +49,8 @@ fun WakeBars(
     onTickHaptic: (() -> Unit)? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
-    val accent = accentColor ?: palette.vermilion
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val accent = accentColor ?: palette.brandFill
     val count = bars.coerceIn(10, 48)
     val isInteractive = interactiveRange != null && interactiveValue != null && onInteractiveChange != null
 

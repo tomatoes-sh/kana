@@ -42,21 +42,21 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.kana.learn.model.NavTab
 import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaMotion
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
-import app.kana.learn.ui.theme.LocalReduceMotion
 
 /**
- * Apple iOS-26 morphing bottom dock transitioning cleanly between:
- * - Collapsed: [4-Tab Liquid Glass Capsule (Today, Path, Review, Library)] + 10dp + (48dp Search circle)
- * - Expanded:  [Full-width Liquid Glass Search pill + inline Clear] + 10dp + (48dp Close X circle)
- *
- * Docked above the soft keyboard via [imePadding] and [navigationBarsPadding]. The ENTIRE search pill
- * intercepts pointer clicks and routes focus directly to [focusRequester] with zero click-through leaks.
+ * Apple iOS-26 morphing Liquid Glass bottom dock:
+ * - Collapsed: 4-tab Liquid Glass capsule + detached 48dp Search orb
+ * - Expanded:  Full-width Liquid Glass Search pill (SearchFilled + brand cursor) + 48dp Close orb
  */
 @Composable
 fun GlassSearchMorphBar(
@@ -73,11 +73,15 @@ fun GlassSearchMorphBar(
     onClearQuery: () -> Unit = { onQueryChange("") },
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val navHeight = if (density.fontScale >= 1.25f) 72.dp else 60.dp
+    val navHeight = if (density.fontScale >= KanaAlphas.accessibilityFontScaleThreshold) {
+        KanaSpacing.navBarHeightAx
+    } else {
+        KanaSpacing.navBarHeight
+    }
 
     LaunchedEffect(isSearchExpanded) {
         if (isSearchExpanded) {
@@ -97,7 +101,7 @@ fun GlassSearchMorphBar(
     ) {
         ScrollEdgeFadeApron(
             edge = ScrollEdge.Bottom,
-            height = navHeight + 38.dp,
+            height = navHeight + KanaSpacing.navScrollApronExtra,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -106,20 +110,20 @@ fun GlassSearchMorphBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 10.dp),
+                .padding(horizontal = KanaSpacing.lg)
+                .padding(top = KanaSpacing.md, bottom = KanaSpacing.smPlus),
             transitionSpec = {
                 if (reduceMotion) {
-                    (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
+                    (fadeIn(tween(KanaMotion.REDUCE_MOTION_FADE_MS)) togetherWith fadeOut(tween(KanaMotion.REDUCE_MOTION_FADE_MS)))
                         .using(SizeTransform(clip = false))
                 } else {
-                    val enter = fadeIn(tween(160)) + scaleIn(
-                        initialScale = 0.96f,
+                    val enter = fadeIn(tween(KanaMotion.CROSS_FADE_MS)) + scaleIn(
+                        initialScale = KanaMotion.SCALE_MORPH_PILL,
                         animationSpec = KanaSprings.navPill,
                     )
-                    val exit = fadeOut(tween(120)) + scaleOut(
-                        targetScale = 0.96f,
-                        animationSpec = tween(120),
+                    val exit = fadeOut(tween(KanaMotion.REDUCE_MOTION_FADE_MS)) + scaleOut(
+                        targetScale = KanaMotion.SCALE_MORPH_PILL,
+                        animationSpec = tween(KanaMotion.REDUCE_MOTION_FADE_MS),
                     )
                     (enter togetherWith exit).using(SizeTransform(clip = false))
                 }
@@ -130,7 +134,7 @@ fun GlassSearchMorphBar(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
                 ) {
                     LiquidGlassTabCapsule(
                         activeTab = activeTab,
@@ -172,11 +176,6 @@ fun GlassSearchMorphBar(
     }
 }
 
-/**
- * Standalone expanded iOS-26 Liquid Glass search row:
- * [Full-width Search pill + inline Clear] + 10dp + (48dp Close X circle).
- * Intercepts all pointer events across the entire search pill and focuses [focusRequester].
- */
 @Composable
 fun GlassExpandedSearchRow(
     query: String,
@@ -208,43 +207,48 @@ fun GlassExpandedSearchRow(
                 onClick = focusSearchInput,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
     ) {
         LiquidGlassSurface(
             modifier = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = KanaSpacing.minTouchTarget)
                 .clickable(
                     interactionSource = pillTapInteraction,
                     indication = null,
                     onClick = focusSearchInput,
                 ),
-            cornerRadius = 999.dp,
-            bezelWidthDp = 10.dp,
+            cornerRadius = KanaRadii.pill,
+            bezelWidthDp = KanaSpacing.smPlus,
             refractStrength = 0.45f,
             dispersion = 0f,
-            elevation = 8.dp,
-            contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            elevation = KanaSpacing.sm,
+            contentPadding = PaddingValues(
+                start = KanaSpacing.lg,
+                end = KanaSpacing.xs,
+                top = KanaSpacing.xxs,
+                bottom = KanaSpacing.xxs,
+            ),
             contentAlignment = Alignment.CenterStart,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
+                    .defaultMinSize(minHeight = KanaSpacing.minTouchTarget),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
             ) {
                 Icon(
-                    imageVector = KanaIcons.Search,
+                    imageVector = KanaIcons.SearchFilled,
                     contentDescription = null,
-                    tint = palette.inkSecondary,
-                    modifier = Modifier.size(18.dp),
+                    tint = palette.brandInk,
+                    modifier = Modifier.size(KanaSpacing.inlineIconSize),
                 )
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp),
+                        .defaultMinSize(minHeight = KanaSpacing.emblemTileSize),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (query.isEmpty()) {
@@ -261,7 +265,7 @@ fun GlassExpandedSearchRow(
                         onValueChange = onQueryChange,
                         singleLine = true,
                         textStyle = KanaType.body.copy(color = palette.inkPrimary),
-                        cursorBrush = SolidColor(palette.vermilion),
+                        cursorBrush = SolidColor(palette.brandInk),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                         modifier = Modifier
@@ -273,14 +277,14 @@ fun GlassExpandedSearchRow(
                 if (query.isNotEmpty()) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(KanaSpacing.minTouchTarget)
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClick = onClearQuery),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(KanaSpacing.xxl)
                                 .clip(CircleShape)
                                 .background(palette.elevatedL2),
                             contentAlignment = Alignment.Center,
@@ -289,7 +293,7 @@ fun GlassExpandedSearchRow(
                                 imageVector = KanaIcons.Close,
                                 contentDescription = "Clear search",
                                 tint = palette.inkSecondary,
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(KanaSpacing.md),
                             )
                         }
                     }

@@ -1,6 +1,7 @@
 package app.kana.learn.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.kana.learn.ui.theme.KanaAlphas
 
 /**
  * Custom rounded-ink and soft-duotone ImageVector icon set crafted for Kana Studio.
@@ -9,14 +10,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 object KanaIcons {
     val Home: ImageVector by lazy { buildHomeIcon() }
+    val HomeFilled: ImageVector by lazy { buildHomeFilledIcon() }
     val Path: ImageVector by lazy { buildPathIcon() }
+    val PathFilled: ImageVector by lazy { buildPathFilledIcon() }
     val Review: ImageVector by lazy { buildReviewIcon() }
+    val ReviewFilled: ImageVector by lazy { buildReviewFilledIcon() }
     val Library: ImageVector by lazy { buildLibraryIcon() }
+    val LibraryFilled: ImageVector by lazy { buildLibraryFilledIcon() }
     val Search: ImageVector by lazy { buildSearchIcon() }
+    val SearchFilled: ImageVector by lazy { buildSearchFilledIcon() }
     val Settings: ImageVector by lazy { buildSettingsIcon() }
     val Speaker: ImageVector by lazy { buildSpeakerIcon() }
     val Slow075: ImageVector by lazy { buildSlow075Icon() }
     val Flame: ImageVector by lazy { buildFlameIcon() }
+    val ChevronLeft: ImageVector by lazy { buildChevronLeftIcon() }
+    val AlertCircle: ImageVector by lazy { buildAlertCircleIcon() }
 
     val Capsule: ImageVector by lazy {
         kanaIcon("Capsule") {
@@ -116,21 +124,12 @@ object KanaIcons {
         }
     }
 
-    val Back: ImageVector by lazy {
-        kanaIcon("Back") {
-            inkStroke {
-                moveTo(14.5f, 5.5f)
-                lineTo(8.0f, 12.0f)
-                lineTo(14.5f, 18.5f)
-                moveTo(8.5f, 12.0f)
-                lineTo(19.0f, 12.0f)
-            }
-        }
-    }
+    /** iOS-native optical back chevron (<); zero Android arrow shafts. */
+    val Back: ImageVector by lazy { buildChevronLeftIcon() }
 
     val Undo: ImageVector by lazy {
         kanaIcon("Undo") {
-            duotoneFill(alpha = 0.14f) {
+            duotoneFill(alpha = KanaAlphas.duotoneIconSoft) {
                 moveTo(8.6f, 8.6f)
                 lineTo(13.8f, 8.6f)
                 arcTo(5.2f, 5.2f, 0f, true, true, 13.8f, 19.0f)
@@ -274,6 +273,60 @@ object KanaIcons {
                 close()
             }
             inkDot(12.0f, 14.8f, 1.15f)
+        }
+    }
+
+    val GoogleMark: ImageVector by lazy {
+        kanaIcon("GoogleMark") {
+            inkStroke(width = 2.4f) {
+                moveTo(19.2f, 12.2f)
+                lineTo(12.6f, 12.2f)
+                moveTo(19.1f, 12.2f)
+                arcTo(7.2f, 7.2f, 0f, true, true, 17.0f, 6.8f)
+            }
+        }
+    }
+
+    val CloudSync: ImageVector by lazy {
+        kanaIcon("CloudSync") {
+            duotoneFill {
+                moveTo(7.4f, 17.8f)
+                lineTo(16.8f, 17.8f)
+                arcTo(3.6f, 3.6f, 0f, false, false, 17.2f, 10.6f)
+                arcTo(5.2f, 5.2f, 0f, false, false, 7.3f, 9.5f)
+                arcTo(4.0f, 4.0f, 0f, false, false, 7.4f, 17.8f)
+                close()
+            }
+            inkStroke {
+                moveTo(7.4f, 17.8f)
+                lineTo(16.8f, 17.8f)
+                arcTo(3.6f, 3.6f, 0f, false, false, 17.2f, 10.6f)
+                arcTo(5.2f, 5.2f, 0f, false, false, 7.3f, 9.5f)
+                arcTo(4.0f, 4.0f, 0f, false, false, 7.4f, 17.8f)
+                close()
+                moveTo(9.8f, 13.4f)
+                lineTo(11.4f, 15.0f)
+                lineTo(14.8f, 11.6f)
+            }
+        }
+    }
+
+    val AccountPerson: ImageVector by lazy {
+        kanaIcon("AccountPerson") {
+            duotoneFill {
+                moveTo(15.2f, 8.2f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 8.8f, 8.2f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 15.2f, 8.2f)
+                close()
+            }
+            inkStroke {
+                moveTo(15.2f, 8.2f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 8.8f, 8.2f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 15.2f, 8.2f)
+                moveTo(5.4f, 19.2f)
+                quadTo(5.8f, 14.4f, 12.0f, 14.4f)
+                quadTo(18.2f, 14.4f, 18.6f, 19.2f)
+            }
         }
     }
 }

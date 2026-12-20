@@ -106,7 +106,7 @@ object KanaAssets {
         BadgeSpec("sub_2s", "Sub-2s Hourglass", "Finish a session with median recall under 2.0s.", "badge3d_sub_2s"),
         BadgeSpec("leech_tamer", "Kintsugi Cup", "Clear a leech contrast drill.", "badge3d_leech_tamer"),
         BadgeSpec("hiragana_gate", "Hiragana Torii", "Pass the Hiragana gate under 3.0s at 95%+.", "badge3d_hiragana_gate"),
-        BadgeSpec("katakana_clear", "Katakana Tsuru", "Pass the Katakana gate and unlock Cross-Script.", "badge3d_katakana_clear"),
+        BadgeSpec("katakana_clear", "Katakana Tsuru", "Pass the Katakana gate to open Cross-Script.", "badge3d_katakana_clear"),
         BadgeSpec("mature_100", "100 Mature Ema", "Reach 21+ day stability on 100 FSRS cards.", "badge3d_mature_100"),
         BadgeSpec("n5_finisher", "N5 Wakaba", "Complete all 16 JLPT N5 units.", "badge3d_n5_finisher"),
         BadgeSpec("n4_n3_finisher", "N4-N3 Momiji", "Complete JLPT N4 or N3.", "badge3d_n4_n3_finisher"),

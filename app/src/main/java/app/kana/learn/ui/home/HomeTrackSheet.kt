@@ -22,10 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.kana.learn.model.JlptTrackMeta
 import app.kana.learn.model.StudyTrack
 import app.kana.learn.ui.components.DarumaEyeCanvas
@@ -33,6 +31,8 @@ import app.kana.learn.ui.components.InsetGroupedRow
 import app.kana.learn.ui.components.InsetGroupedSection
 import app.kana.learn.ui.components.IosSheetGrabber
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.tabular
@@ -55,7 +55,7 @@ fun TrackSwitcherSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { IosSheetGrabber(verticalPadding = 10.dp) },
+        dragHandle = { IosSheetGrabber(verticalPadding = KanaSpacing.smPlus) },
         containerColor = palette.canvas,
         contentColor = palette.inkPrimary,
     ) {
@@ -64,13 +64,13 @@ fun TrackSwitcherSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = KanaSpacing.lg)
+                .padding(bottom = KanaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(KanaSpacing.md),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.padding(horizontal = KanaSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
             ) {
                 Text(
                     text = "Study tracks",
@@ -86,7 +86,7 @@ fun TrackSwitcherSheet(
             }
 
             InsetGroupedSection(
-                cornerRadius = 20.dp,
+                cornerRadius = KanaRadii.card,
                 footer = "1 eye painted on track start. Both eyes painted when every unit finishes.",
             ) {
                 tracks.forEachIndexed { idx, track ->
@@ -109,40 +109,40 @@ fun TrackSwitcherSheet(
                     }
 
                     InsetGroupedRow(
-                        title = if (track == StudyTrack.KANA) "Kana Foundations" else track.label,
+                        title = if (track == StudyTrack.KANA) "Kana foundations" else track.label,
                         subtitle = subtitle,
-                        titleColor = if (selected) palette.vermilion else palette.inkPrimary,
+                        titleColor = if (selected) palette.brandInk else palette.inkPrimary,
                         showDivider = idx < tracks.lastIndex,
-                        dividerLeadingInset = 64.dp,
+                        dividerLeadingInset = KanaSpacing.trackDividerInset,
                         leading = {
                             DarumaEyeCanvas(
                                 eyesPainted = eyes,
-                                size = 40.dp,
+                                size = KanaSpacing.darumaTrackThumb,
                                 animateLatestEye = false,
                             )
                         },
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
+                                        .clip(RoundedCornerShape(KanaRadii.pill))
                                         .background(
                                             when (eyes) {
                                                 2 -> palette.matchaSoft
-                                                1 -> palette.amberSoft
+                                                1 -> palette.brandSoft
                                                 else -> palette.elevatedL2
                                             },
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        .padding(horizontal = KanaSpacing.sm, vertical = KanaSpacing.xs),
                                 ) {
                                     Text(
                                         text = "$eyes/2",
                                         color = when (eyes) {
                                             2 -> palette.matcha
-                                            1 -> palette.amber
+                                            1 -> palette.brandInk
                                             else -> palette.inkMuted
                                         },
                                         style = KanaType.caption1.tabular(),
@@ -151,16 +151,16 @@ fun TrackSwitcherSheet(
                                 if (selected) {
                                     Box(
                                         modifier = Modifier
-                                            .size(24.dp)
+                                            .size(KanaSpacing.iconStandard)
                                             .clip(CircleShape)
-                                            .background(palette.vermilion),
+                                            .background(palette.brandFill),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = KanaIcons.Check,
                                             contentDescription = "Active track",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp),
+                                            tint = palette.brandOnFill,
+                                            modifier = Modifier.size(KanaSpacing.iconSm),
                                         )
                                     }
                                 }

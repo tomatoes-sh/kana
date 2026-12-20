@@ -1,6 +1,8 @@
 package app.kana.learn
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +17,9 @@ import app.kana.learn.data.BackupAndApkgImporter
 import app.kana.learn.data.CurriculumRepository
 import app.kana.learn.data.DeckCountRow
 import app.kana.learn.data.KanaDatabase
+import app.kana.learn.sync.FirestoreCloudSyncService
+import app.kana.learn.sync.GoogleAuthClient
+import app.kana.learn.sync.KanaCloudSyncController
 import app.kana.learn.engine.DiagnosticAnswer
 import app.kana.learn.engine.Fsrs5Engine
 import app.kana.learn.engine.FsrsAnalytics
@@ -73,6 +78,12 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     internal val diagnosticAnswers = mutableListOf<DiagnosticAnswer>()
     internal val gateAnswers = mutableListOf<GateAnswer>()
     internal val lessonOps = KanaViewModelLessonOps(this)
+    internal val syncController = KanaCloudSyncController(
+        vm = this,
+        scope = viewModelScope,
+        authClient = GoogleAuthClient(application),
+        syncService = FirestoreCloudSyncService.createOrNoOp(application),
+    )
     internal var speedTimerJob: Job? = null
 
     // Cached from DB during refreshFromDbLocked so startUnit remains instant and zero-I/O
@@ -97,21 +108,30 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 refreshFromDbLocked()
             }
+            syncController.initializeAfterDbReady()
         }
     }
 
-    internal fun runDbMutation(refreshAfter: Boolean = true, block: () -> Unit) {
+    internal suspend fun <T> withDbLock(block: suspend () -> T): T = dbMutex.withLock { block() }
+
+    internal fun runDbMutation(
+        refreshAfter: Boolean = true,
+        triggerCloudSync: Boolean = true,
+        block: () -> Unit,
+    ) {
         viewModelScope.launch {
             dbMutex.withLock {
                 withContext(Dispatchers.IO) { block() }
                 if (refreshAfter) refreshFromDbLocked()
             }
+            if (triggerCloudSync) syncController.scheduleAutoSync()
         }
     }
 
     internal fun runDbSuspend(block: suspend () -> Unit) {
         viewModelScope.launch {
             dbMutex.withLock { block() }
+            syncController.scheduleAutoSync()
         }
     }
 
@@ -226,7 +246,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
             val kanaDue = decks.firstOrNull { it.id == "kana" }?.dueCount ?: 0
             val deckDue = decks.filter { it.id != "all" && it.id != "kana" && it.id != "jlpt_all" }.sumOf { it.dueCount }
             val gate = SessionBuilders.checkGateProgressStatus(repo, mastery, settings.katakanaUnlocked, settings.crossScriptUnlocked)
-            val comp = repo.companions.firstOrNull { it.id == settings.activeCompanion } ?: repo.companions.first()
+            val comp = repo.resolveCompanion(settings.activeCompanion)
 
             // Refresh lightweight JLPT spiral-review cache (weak/due cards per track level)
             val enrolledIds = hashSetOf<String>()
@@ -400,9 +420,19 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
         runDbMutation {
             val cur = db.loadSettings()
-            db.saveSettings(transform(cur))
+            db.saveSettings(transform(cur).copy(settingsUpdatedAt = System.currentTimeMillis()))
         }
     }
+
+    fun continueOfflineFromAuthGate() = syncController.continueOffline()
+    fun signInWithGoogle(activity: Activity, onLaunchLegacyIntent: (Intent) -> Unit) =
+        syncController.signInWithGoogle(activity, onLaunchLegacyIntent)
+    fun handleLegacyGoogleSignInResult(resultOk: Boolean, data: Intent?) =
+        syncController.handleLegacySignInResult(resultOk, data)
+    fun syncCloudNow() = syncController.syncNow()
+    fun flushPendingCloudSync() = syncController.flushPendingSync()
+    fun signOutGoogle() = syncController.signOut()
+    fun deleteCloudAccount() = syncController.deleteAccountAndCloudData()
 
     fun setShowSettings(show: Boolean) {
         if (show) playFoleyAndHaptic(FoleySound.TICK, HapticCue.TICK)
@@ -683,7 +713,11 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(importStatusMessage = "Empty backup file.", importErrorKind = "empty_deck") }
                     return@withLock
                 }
-                val result = withContext(Dispatchers.IO) { BackupAndApkgImporter.importBackupJson(db, text) }
+                val result = withContext(Dispatchers.IO) {
+                    BackupAndApkgImporter.importBackupJson(db, text).also { res ->
+                        if (res.isSuccess) seedInitialDecksIfNeeded()
+                    }
+                }
                 result
                     .onSuccess {
                         lastReviewedCardId = null
@@ -692,6 +726,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                         undoToastLabel = null
                         userOverrodeReviewDeck = false
                         refreshFromDbLocked()
+                        syncController.scheduleAutoSync(debounceMs = 200L)
                         _uiState.update { it.copy(importStatusMessage = "Backup restored cleanly.", importErrorKind = null) }
                     }
                     .onFailure {
@@ -712,6 +747,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (imported is ApkgImportResult.Success) {
                     refreshFromDbLocked()
+                    syncController.scheduleAutoSync(debounceMs = 300L)
                 }
                 imported
             }
@@ -745,9 +781,10 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
         forceLearnAhead = false
         undoToastLabel = null
         userOverrodeReviewDeck = false
+        syncController.disconnectWithoutUpload()
         playFoleyAndHaptic(FoleySound.CLACK, HapticCue.HANKO)
         _uiState.update { it.copy(showSettingsSheet = false, activeLesson = null, lastDiagnostic = null) }
-        runDbMutation {
+        runDbMutation(triggerCloudSync = false) {
             db.clearAllProgress()
             seedInitialDecksIfNeeded()
         }
@@ -862,6 +899,7 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         speedTimerJob?.cancel()
         cooldownRefreshJob?.cancel()
+        syncController.cancelJobs()
         audioPlayer.release()
         foley.release()
         db.close()

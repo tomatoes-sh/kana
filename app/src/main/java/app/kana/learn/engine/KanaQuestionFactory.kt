@@ -77,12 +77,12 @@ object KanaQuestionFactory {
         return LessonQuestion(
             id = nextId("k_intro"),
             kind = ExerciseKind.STUDY_INTRO,
-            promptLabel = "Encode this kana",
+            promptLabel = if (char.script == "katakana") "New katakana" else "New hiragana",
             heroGlyph = char.glyph,
             subPrompt = char.romaji,
             audioKey = char.glyph,
             correctOptionId = "got_it",
-            options = listOf(LessonOption(id = "got_it", primaryText = "Got it ->")),
+            options = listOf(LessonOption(id = "got_it", primaryText = "Start practice")),
             targetCharId = char.id,
             socraticProbe = char.socratic,
             explainJp = char.glyph,
@@ -100,7 +100,8 @@ object KanaQuestionFactory {
             isKanaLookalike = true,
             strokeHookCue = strokeHookCueFor(char),
             sourceItemId = char.id,
-            introHookLabel = if (char.script == "katakana") "New Katakana" else "New Hiragana",
+            introHookLabel = if (char.script == "katakana") "Katakana intro" else "Hiragana intro",
+            speakerId = "hachi",
         )
     }
 
@@ -141,6 +142,7 @@ object KanaQuestionFactory {
             explainJp = ordered.joinToString(" · ") { "${it.glyph} (${it.romaji})" },
             explainReading = ordered.joinToString(", ") { it.romaji },
             isKanaLookalike = false,
+            speakerId = "mina",
         )
     }
 
@@ -174,6 +176,7 @@ object KanaQuestionFactory {
             strokeHookCue = cue,
             sourceItemId = char.id,
             isReask = isReask,
+            speakerId = "kenji",
         )
     }
 
@@ -186,15 +189,24 @@ object KanaQuestionFactory {
         promptLabelOverride: String? = null,
         isReask: Boolean = false,
         rng: Random = Random.Default,
+        speakerIdOverride: String? = null,
     ): LessonQuestion {
         val empirical = empiricalConfusionsFor(char.id, confusions)
         val priority = (priorityDistractorIds + empirical).distinct().filter { it != char.id }
         val baseExplain = char.socratic.visualCue
+        val defaultSpeaker = when (kind) {
+            ExerciseKind.STUDY_INTRO -> "hachi"
+            ExerciseKind.STROKE_TRACE, ExerciseKind.GLYPH_TO_ROMAJI_TYPED -> "kenji"
+            ExerciseKind.CONTRAST_PAIR, ExerciseKind.ODD_ONE_OUT -> "poko"
+            ExerciseKind.AUDIO_TO_GLYPH, ExerciseKind.SPEED_SWIPE -> "mina"
+            else -> "hachi"
+        }
+        val speaker = speakerIdOverride ?: defaultSpeaker
 
         return when (kind) {
-            ExerciseKind.STUDY_INTRO -> buildStudyIntroQuestion(char, repo)
+            ExerciseKind.STUDY_INTRO -> buildStudyIntroQuestion(char, repo).copy(speakerId = speaker)
 
-            ExerciseKind.STROKE_TRACE -> buildStrokeTraceQuestion(char, promptLabelOverride, isReask)
+            ExerciseKind.STROKE_TRACE -> buildStrokeTraceQuestion(char, promptLabelOverride, isReask).copy(speakerId = speaker)
 
             ExerciseKind.GLYPH_TO_ROMAJI_TYPED -> LessonQuestion(
                 id = nextId("k_type"),
@@ -216,6 +228,7 @@ object KanaQuestionFactory {
                 isKanaLookalike = true,
                 sourceItemId = char.id,
                 isReask = isReask,
+                speakerId = speaker,
             )
 
             ExerciseKind.ROMAJI_TO_GLYPH -> {
@@ -240,6 +253,7 @@ object KanaQuestionFactory {
                     isKanaLookalike = true,
                     sourceItemId = char.id,
                     isReask = isReask,
+                    speakerId = speaker,
                 )
             }
 
@@ -266,6 +280,7 @@ object KanaQuestionFactory {
                     isKanaLookalike = true,
                     sourceItemId = char.id,
                     isReask = isReask,
+                    speakerId = speaker,
                 )
             }
 
@@ -277,7 +292,6 @@ object KanaQuestionFactory {
                     LessonOption(id = "${distractor.id}_2", primaryText = distractor.glyph, glyphId = distractor.id),
                     LessonOption(id = "${distractor.id}_3", primaryText = distractor.glyph, glyphId = distractor.id),
                 )
-                // ZERO SPOILER: heroGlyph MUST stay empty so the odd answer is never shown above the 4 tiles.
                 LessonQuestion(
                     id = nextId("k_odd"),
                     kind = ExerciseKind.ODD_ONE_OUT,
@@ -300,6 +314,7 @@ object KanaQuestionFactory {
                     isKanaLookalike = true,
                     sourceItemId = char.id,
                     isReask = isReask,
+                    speakerId = speaker,
                 )
             }
 
@@ -325,6 +340,7 @@ object KanaQuestionFactory {
                     isKanaLookalike = true,
                     sourceItemId = char.id,
                     isReask = isReask,
+                    speakerId = speaker,
                 )
             }
 
@@ -333,7 +349,6 @@ object KanaQuestionFactory {
                 kind = ExerciseKind.SPEED_SWIPE,
                 promptLabel = promptLabelOverride ?: "Swipe right if you knew it",
                 heroGlyph = char.glyph,
-                // ZERO SPOILER: never reveal romaji below the glyph before the user swipes or peeks.
                 subPrompt = "",
                 audioKey = char.glyph,
                 correctOptionId = "knew",
@@ -354,6 +369,7 @@ object KanaQuestionFactory {
                 isKanaLookalike = true,
                 sourceItemId = char.id,
                 isReask = isReask,
+                speakerId = speaker,
             )
 
             else -> {
@@ -378,6 +394,7 @@ object KanaQuestionFactory {
                     isKanaLookalike = true,
                     sourceItemId = char.id,
                     isReask = isReask,
+                    speakerId = speaker,
                 )
             }
         }
@@ -403,6 +420,7 @@ object KanaQuestionFactory {
         targetMeaning = word.meaning,
         isKanaLookalike = false,
         sourceItemId = word.id,
+        speakerId = "rei",
     )
 
     fun buildRetryQuestion(

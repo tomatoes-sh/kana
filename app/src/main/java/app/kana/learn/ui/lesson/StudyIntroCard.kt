@@ -4,7 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,24 +27,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.LessonQuestion
-import app.kana.learn.ui.art.AnimalMood
 import app.kana.learn.ui.art.LookalikeHookArtForGlyph
-import app.kana.learn.ui.art.MarkerAnimal
-import app.kana.learn.ui.art.MarkerAnimalRig
 import app.kana.learn.ui.art.lookalikeClusterForGlyph
 import app.kana.learn.ui.components.FuriganaText
 import app.kana.learn.ui.components.StudyPlate
+import app.kana.learn.ui.components.TactileBevelTextButton
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.CastMember
+import app.kana.learn.ui.lottie.CastReaction
+import app.kana.learn.ui.lottie.CastStageView
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.motion.CardDealContainer
 import app.kana.learn.ui.motion.iosPressScale
+import app.kana.learn.ui.theme.KanaAlphas
+import app.kana.learn.ui.theme.KanaButtonTone
+import app.kana.learn.ui.theme.KanaRadii
+import app.kana.learn.ui.theme.KanaSpacing
+import app.kana.learn.ui.theme.KanaStudyGlyphType
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalHandwritingFont
@@ -44,9 +57,8 @@ import app.kana.learn.ui.theme.ZenMaruFamily
 import app.kana.learn.ui.theme.studyGlyphFontFamily
 
 /**
- * Anki Encoding Card shown BEFORE testing unseen Kana, Kanji, Vocab, or Grammar items.
- * Auto-plays studio Japanese MP3 on appear and pairs a pure OLED/Warm-Paper 20dp plate
- * with concentric 8dp inner hook cards and a subtle living 2D marker companion.
+ * Study Intro card shown before testing unseen Kana, Kanji, Vocab, or Grammar items.
+ * Auto-plays native studio Japanese audio on appear on an opaque >= 10:1 StudyPlate.
  */
 @Composable
 internal fun StudyIntroCard(
@@ -68,29 +80,30 @@ internal fun StudyIntroCard(
     val showMeaning = meaningText.isNotBlank() && !meaningText.trim().equals(readingText.trim(), ignoreCase = true)
     val hookNote = question.nuanceNote.ifBlank {
         question.strokeHookCue.ifBlank {
-            question.explainNote.ifBlank { "Encode the shape and sound before your first recall." }
+            question.explainNote.ifBlank { "Notice the shape and sound before your first recall." }
         }
     }
     val hookCluster = remember(heroText, isKana) { if (isKana) lookalikeClusterForGlyph(heroText) else null }
     val formationLines = remember(isGrammar, readingText) { if (isGrammar) splitContrastFormation(readingText) else emptyList() }
-    val mascot = if (isKana || isGrammar) MarkerAnimal.TANUKI else MarkerAnimal.SHIBA
+    val speaker = CastMember.fromId(question.speakerId)
+    val innerRadius = KanaRadii.concentric(KanaRadii.card, KanaSpacing.md)
 
     LaunchedEffect(question.id) {
         val key = question.audioKey
         if (audioAutoPlay && !key.isNullOrBlank()) onPlayAudio(key, slowMode)
     }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(KanaSpacing.md)) {
         CardDealContainer(cardKey = question.id, modifier = Modifier.weight(1f).fillMaxWidth()) {
             StudyPlate(
                 elevated = false,
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(12.dp),
+                cornerRadius = KanaRadii.card,
+                contentPadding = PaddingValues(KanaSpacing.md),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(KanaSpacing.sm),
                 ) {
                     IntroHeaderRow(
                         hookLabel = question.introHookLabel.ifBlank { question.promptLabel },
@@ -111,10 +124,10 @@ internal fun StudyIntroCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(innerRadius))
                                 .background(palette.elevatedL2)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
+                            verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
                         ) {
                             Text("Formation", color = palette.ankiNewBlue, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold))
                             formationLines.forEach { line ->
@@ -124,24 +137,28 @@ internal fun StudyIntroCard(
                     }
 
                     if (hookCluster != null) {
-                        LookalikeHookArtForGlyph(glyph = heroText, compact = true, modifier = Modifier.fillMaxWidth())
+                        LookalikeHookArtForGlyph(glyph = heroText, compact = true, cornerRadius = innerRadius, modifier = Modifier.fillMaxWidth())
                     }
 
-                    // Concentric 8dp memory hook card with subtle living 48dp companion
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(innerRadius))
                             .background(palette.elevatedL2)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
                     ) {
-                        MarkerAnimalRig(animal = mascot, mood = AnimalMood.IDLE, size = 48.dp, contentDescription = "Study companion")
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        CastStageView(
+                            member = speaker,
+                            reaction = CastReaction.IDLE,
+                            modifier = Modifier.size(KanaSpacing.minTouchTarget),
+                            contentDescription = "${speaker.displayName} study note",
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs)) {
                             Text(
                                 text = if (isKana) "Memory hook" else "Study note",
-                                color = palette.vermilion,
+                                color = palette.brandInk,
                                 style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
                             )
                             Text(text = hookNote, color = palette.inkPrimary, style = KanaType.subhead)
@@ -149,33 +166,13 @@ internal fun StudyIntroCard(
                     }
 
                     if (question.exampleJp.isNotBlank()) {
-                        IntroExampleTile(
-                            exampleJp = question.exampleJp,
-                            exampleReading = question.exampleReading,
-                            exampleEn = question.exampleEn,
-                            audioKey = question.sentenceAudio ?: question.exampleJp,
-                            slowMode = slowMode,
-                            onPlayAudio = onPlayAudio,
-                        )
+                        IntroExampleTile(question.exampleJp, question.exampleReading, question.exampleEn, question.sentenceAudio ?: question.exampleJp, slowMode, innerRadius, onPlayAudio)
                     }
                 }
             }
         }
 
-        val ctaInteraction = remember { MutableInteractionSource() }
-        val ctaPressed by ctaInteraction.collectIsPressedAsState()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .iosPressScale(pressed = ctaPressed)
-                .clip(CircleShape)
-                .background(palette.vermilion)
-                .clickable(interactionSource = ctaInteraction, indication = null, role = Role.Button, onClick = onAcknowledgeIntro),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = "Got it", color = Color.White, style = KanaType.headline)
-        }
+        TactileBevelTextButton("Start practice", onAcknowledgeIntro, Modifier.fillMaxWidth(), KanaButtonTone.BRAND_YUZU)
     }
 }
 
@@ -187,32 +184,46 @@ private fun IntroHeaderRow(
     onPlayAudio: (String, Boolean) -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = rememberEffectiveReduceMotion()
+    val isAx = LocalDensity.current.fontScale >= KanaAlphas.accessibilityFontScaleThreshold
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = KanaSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(palette.vermilionSoft)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .background(palette.brandSoft)
+                .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.xs),
         ) {
-            Text(hookLabel, color = palette.vermilion, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(
+                text = hookLabel,
+                color = palette.brandInk,
+                style = KanaType.caption1.copy(fontWeight = FontWeight.Bold),
+                maxLines = if (isAx) Int.MAX_VALUE else 1,
+            )
         }
         if (!audioKey.isNullOrBlank()) {
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .iosPressScale(pressed = pressed)
+                    .size(KanaSpacing.minTouchTarget)
+                    .iosPressScale(pressed = pressed, reduceMotion = reduceMotion)
                     .clip(CircleShape)
                     .background(palette.elevatedL2)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onPlayAudio(audioKey, slowMode) },
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                        onPlayAudio(audioKey, slowMode)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(KanaIcons.Speaker, contentDescription = "Play pronunciation", tint = palette.inkPrimary, modifier = Modifier.size(20.dp))
+                Icon(
+                    imageVector = KanaIcons.Speaker,
+                    contentDescription = "Play pronunciation",
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(KanaSpacing.inlineIconSize),
+                )
             }
         }
     }
@@ -228,32 +239,29 @@ private fun IntroHeroBlock(
 ) {
     val palette = KanaThemeTokens.palette
     val isSingleOrPair = heroText.length <= 2 && !isGrammar
-    val heroSize = when {
-        isSingleOrPair && heroText.length == 1 -> 98.sp
-        isSingleOrPair -> 84.sp
-        heroText.length <= 5 -> 46.sp
-        else -> 36.sp
+    val heroStyle = when {
+        isSingleOrPair && heroText.length == 1 -> KanaStudyGlyphType.hero
+        isSingleOrPair -> KanaStudyGlyphType.heroLg
+        heroText.length <= 5 -> KanaStudyGlyphType.wordMd
+        else -> KanaStudyGlyphType.preview.copy(fontWeight = FontWeight.Bold)
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = KanaSpacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xxs),
     ) {
         Text(
             text = heroText,
             color = palette.inkPrimary,
-            fontFamily = glyphFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = heroSize,
-            lineHeight = (heroSize.value * 1.12f).sp,
+            style = heroStyle.copy(fontFamily = glyphFont),
             textAlign = TextAlign.Center,
         )
         if (readingText.isNotBlank()) {
             Text(
                 text = readingText,
-                color = palette.vermilion,
-                style = KanaType.title3.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold),
+                color = palette.brandInk,
+                style = KanaType.title2.copy(fontFamily = ZenMaruFamily, fontWeight = FontWeight.Bold),
                 textAlign = TextAlign.Center,
             )
         }
@@ -270,9 +278,11 @@ private fun IntroExampleTile(
     exampleEn: String,
     audioKey: String,
     slowMode: Boolean,
+    innerRadius: androidx.compose.ui.unit.Dp,
     onPlayAudio: (String, Boolean) -> Unit,
 ) {
     val palette = KanaThemeTokens.palette
+    val reduceMotion = rememberEffectiveReduceMotion()
     val rubyRaw = remember(exampleJp, exampleReading) { buildInlineKanjiRuby(exampleJp, exampleReading) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -280,37 +290,49 @@ private fun IntroExampleTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(innerRadius))
             .background(palette.elevatedL2)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = KanaSpacing.md, vertical = KanaSpacing.smPlus),
+        verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(KanaSpacing.smPlus),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KanaSpacing.xs)) {
                 Text("In context", color = palette.ankiReviewGreen, style = KanaType.caption1.copy(fontWeight = FontWeight.Bold))
-                FuriganaText(raw = rubyRaw, showFurigana = true, fontSize = 17.sp, color = palette.inkPrimary)
+                FuriganaText(
+                    raw = rubyRaw,
+                    showFurigana = true,
+                    fontSize = KanaStudyGlyphType.rubyInline.fontSize,
+                    color = palette.inkPrimary,
+                )
                 if (exampleReading.isNotBlank() && !rubyRaw.contains("[") && exampleReading != exampleJp) {
                     Text(exampleReading, color = palette.inkMuted, style = KanaType.footnote.copy(fontWeight = FontWeight.Normal))
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .iosPressScale(pressed = pressed)
+                    .size(KanaSpacing.minTouchTarget)
+                    .iosPressScale(pressed = pressed, reduceMotion = reduceMotion)
                     .clip(CircleShape)
-                    .background(palette.vermilionSoft)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onPlayAudio(audioKey, slowMode) },
+                    .background(palette.brandSoft)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                        onPlayAudio(audioKey, slowMode)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(KanaIcons.Speaker, contentDescription = "Play example audio", tint = palette.vermilion, modifier = Modifier.size(20.dp))
+                Icon(
+                    imageVector = KanaIcons.Speaker,
+                    contentDescription = "Play example audio",
+                    tint = palette.brandInk,
+                    modifier = Modifier.size(KanaSpacing.inlineIconSize),
+                )
             }
         }
         if (exampleEn.isNotBlank()) {
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+            HorizontalDivider(thickness = KanaSpacing.hairline, color = palette.divider)
             Text(text = exampleEn, color = palette.inkSecondary, style = KanaType.subhead)
         }
     }

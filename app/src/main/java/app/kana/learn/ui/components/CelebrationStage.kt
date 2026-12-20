@@ -35,15 +35,14 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kana.learn.model.KanaAssets
 import app.kana.learn.ui.art.AnimalMood
 import app.kana.learn.ui.art.MarkerAnimal
 import app.kana.learn.ui.art.MarkerAnimalCanvas
 import app.kana.learn.ui.art.MarkerPalette
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
-import app.kana.learn.ui.theme.LocalReduceMotion
-import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.KanaType
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -74,7 +73,7 @@ fun CelebrationStage(
     showConfetti: Boolean = true,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val shape = RoundedCornerShape(24.dp)
     val isRetryMood = !showConfetti || posterDrawableName == KanaAssets.SPOT_LOOKALIKE
     val stageBg = if (palette.isDark) Color(0xFF1C1C1E) else MarkerPalette.WashiCard
@@ -195,18 +194,14 @@ fun CelebrationStage(
                         Text(
                             text = title,
                             color = palette.inkPrimary,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 18.sp,
+                            style = KanaType.title3.copy(fontWeight = FontWeight.Black),
                         )
                     }
                     if (subtitle.isNotEmpty()) {
                         Text(
                             text = subtitle,
                             color = palette.inkSecondary,
-                            fontFamily = ZenMaruFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
+                            style = KanaType.footnote,
                         )
                     }
                 }

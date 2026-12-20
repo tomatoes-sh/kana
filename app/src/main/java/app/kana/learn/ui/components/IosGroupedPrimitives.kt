@@ -69,10 +69,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
+import app.kana.learn.ui.theme.KanaRadii
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
 import app.kana.learn.ui.theme.ZenMaruFamily
+import app.kana.learn.ui.theme.tabular
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -184,7 +187,7 @@ fun CollapsingLargeTitleHeader(
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current
 
     val clamped = collapseFraction.coerceIn(0f, 1f)
@@ -480,7 +483,7 @@ fun InsetGroupedRow(
                             Text(
                                 text = subtitle,
                                 color = palette.inkSecondary,
-                                style = KanaType.subhead,
+                                style = KanaType.subhead.tabular(),
                             )
                         }
                     }
@@ -529,19 +532,20 @@ fun IosSegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    cornerRadius: Dp = KanaRadii.control,
 ) {
     val cappedOptions = remember(options) { options.take(5) }
     if (cappedOptions.isEmpty()) return
 
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val safeIndex = selectedIndex.coerceIn(0, cappedOptions.lastIndex)
 
-    val outerRadius = 14.dp
+    val outerRadius = cornerRadius
     val trackInset = 3.dp
-    val thumbRadius = concentricRadius(outerRadius, trackInset)
+    val thumbRadius = if (outerRadius >= KanaRadii.pill) KanaRadii.pill else concentricRadius(outerRadius, trackInset)
 
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
     var trackHeightPx by remember { mutableFloatStateOf(0f) }
@@ -679,6 +683,8 @@ fun AdaptiveAccessibilityRow(
     verticalSpacing: Dp = 8.dp,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     fontScaleThreshold: Float = 1.3f,
+    leadingWeight: Float = 1f,
+    trailingWeight: Float? = null,
     leadingContent: @Composable () -> Unit,
     trailingContent: @Composable () -> Unit,
 ) {
@@ -698,10 +704,20 @@ fun AdaptiveAccessibilityRow(
             horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
             verticalAlignment = verticalAlignment,
         ) {
-            Box(modifier = Modifier.weight(1f)) {
+            if (leadingWeight > 0f) {
+                Box(modifier = Modifier.weight(leadingWeight)) {
+                    leadingContent()
+                }
+            } else {
                 leadingContent()
             }
-            trailingContent()
+            if (trailingWeight != null && trailingWeight > 0f) {
+                Box(modifier = Modifier.weight(trailingWeight)) {
+                    trailingContent()
+                }
+            } else {
+                trailingContent()
+            }
         }
     }
 }
@@ -722,7 +738,7 @@ fun NonBlockingUndoCapsule(
     autoDismissMs: Long = 4500L,
 ) {
     val palette = KanaThemeTokens.palette
-    val reduceMotion = LocalReduceMotion.current
+    val reduceMotion = rememberEffectiveReduceMotion()
 
     LaunchedEffect(visible, label, autoDismissMs) {
         if (visible && autoDismissMs > 0L) {

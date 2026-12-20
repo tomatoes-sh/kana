@@ -824,7 +824,7 @@ class V2PhoneAuditRoborazziTest {
             fileName = "26_library_kana_map_light_393.png",
             dark = false,
             afterCompose = {
-                composeRule.onNodeWithText("Kana Map").performClick()
+                composeRule.onNodeWithText("Kana map").performClick()
             },
         ) {
             WashiBackground(modifier = Modifier.fillMaxSize(), pattern = WashiPattern.SEIGAIHA) {

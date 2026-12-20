@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kana.learn.ui.components.KanaSprings
 import app.kana.learn.ui.icons.KanaIcons
+import app.kana.learn.ui.lottie.rememberEffectiveReduceMotion
 import app.kana.learn.ui.theme.KanaThemeTokens
 import app.kana.learn.ui.theme.KanaType
 import app.kana.learn.ui.theme.LocalReduceMotion
@@ -39,7 +40,7 @@ import kotlinx.coroutines.isActive
 @Composable
 fun Modifier.iosPressScale(
     pressed: Boolean,
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
     pressedScale: Float = 0.965f,
     pressedAlpha: Float = 0.88f,
 ): Modifier {
@@ -65,7 +66,7 @@ fun RollingNumberText(
     style: TextStyle = KanaType.headline,
     prefix: String = "",
     suffix: String = "",
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
 ) {
     val tabularStyle = remember(style) { style.tabular() }
     val previousRef = remember { IntArray(1) { value } }
@@ -108,7 +109,7 @@ fun RollingNumberText(
 fun ComboStreakBadge(
     streak: Int,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
 ) {
     val palette = KanaThemeTokens.palette
     val popScale = remember { Animatable(1f) }
@@ -133,13 +134,13 @@ fun ComboStreakBadge(
         exit = if (reduceMotion) fadeOut(tween(140)) else fadeOut(tween(120)) + scaleOut(animationSpec = tween(120), targetScale = 0.82f),
     ) {
         val bg = when {
-            streak >= 5 -> palette.vermilion
-            streak >= 3 -> palette.vermilionSoft
+            streak >= 5 -> palette.brandFill
+            streak >= 3 -> palette.brandSoft
             else -> palette.amberSoft
         }
         val fg = when {
-            streak >= 5 -> Color.White
-            streak >= 3 -> palette.vermilion
+            streak >= 5 -> palette.brandOnFill
+            streak >= 3 -> palette.brandInk
             else -> palette.amber
         }
         Row(
@@ -169,11 +170,11 @@ fun ComboStreakBadge(
 @Composable
 fun InkSparkBurst(
     triggerKey: Int,
-    color: Color = KanaThemeTokens.palette.vermilion,
+    color: Color = KanaThemeTokens.palette.brandFill,
     modifier: Modifier = Modifier,
     secondaryColor: Color = KanaThemeTokens.palette.amber,
     radius: Dp = 44.dp,
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
 ) {
     if (reduceMotion) return
     val progress = remember { Animatable(1f) }
@@ -216,7 +217,7 @@ fun InkSparkBurst(
 fun CardDealContainer(
     cardKey: Any,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -278,12 +279,12 @@ fun StrokePathAnimator(
     modifier: Modifier = Modifier,
     strokeColor: Color = KanaThemeTokens.palette.inkPrimary,
     guideColor: Color = KanaThemeTokens.palette.divider,
-    activeStrokeColor: Color = KanaThemeTokens.palette.vermilion,
+    activeStrokeColor: Color = KanaThemeTokens.palette.brandFill,
     strokeWidth: Dp = 8.dp,
     durationPerStrokeMs: Int = 520,
     repeat: Boolean = false,
     playKey: Any = Unit,
-    reduceMotion: Boolean = LocalReduceMotion.current,
+    reduceMotion: Boolean = rememberEffectiveReduceMotion(),
     onComplete: () -> Unit = {},
 ) {
     val count = strokes.size
